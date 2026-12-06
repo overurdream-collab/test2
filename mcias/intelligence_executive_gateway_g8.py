@@ -34,8 +34,15 @@ def execute(db, actor, operation, report_ids, parameters):
         output = analytics.spending_drivers(rows, **parameters)
     else:
         output = parameterized[operation](rows, parameters)
+    # Bind the applied assumptions, not untrusted or potentially sensitive
+    # question text. Supported Ask intents are exactly reproducible as queries.
+    applied = parameters
+    if operation == "ask":
+        applied = {key: parameters[key] for key in ("from_month", "to_month") if key in parameters}
+        applied["intent"] = output.get("dimension", "abstain")
     result = {
         "operation": operation, "source": SOURCE, "sources": sources, "output": output,
+        "applied_parameters": applied,
         "status": "review_only", "policy_change_authorized": False,
         "financial_writeback": False,
         "no_automatic_medical_or_financial_decision": True

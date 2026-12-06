@@ -35,13 +35,13 @@
   }
   function brief(s,count=20){s=String(s||"—");return s.length>count?s.slice(0,count)+"…":s;}
   async function api(path, data, method="GET") {
-    const headers={"Accept":"application/json"};
-    if(app.token) headers.Authorization="Bearer "+app.token;
+    const headers={"Accept":"application/json"}, token=app.token;
+    if(token) headers.Authorization="Bearer "+token;
     if(data!==undefined)headers["Content-Type"]="application/json";
     const response=await fetch(path,{method,headers,
       body:data===undefined?undefined:JSON.stringify(data),
       cache:"no-store",credentials:"omit",referrerPolicy:"no-referrer"});
-    if(response.status===401 && app.token) {
+    if(response.status===401 && token && app.token===token) {
       authReset();throw new Error("انتهت الجلسة. يرجى تسجيل الدخول من جديد.");
     }
     if(!response.ok) {
@@ -61,7 +61,8 @@
   }
   function authReset() {
     app.token=null;app.tasks=[];app.reports=[];
-    executiveLast=null; ++executiveSequence; byId("execRun").disabled=false;
+    resetExecutive();
+    drawExecutiveFields();
     byId("workArea").hidden=true;byId("loginSection").hidden=false;
     byId("logout").hidden=true;
     byId("g8Connected").classList.remove("connected");
@@ -474,12 +475,15 @@
     const button=byId("executiveLanguage");
     button.textContent=tr("English","العربية");
     button.lang=tr("en","ar");
+    const inputs = Object.fromEntries([...byId("execParameters").querySelectorAll("input,select")]
+      .map(input=>[input.id,input.value]));
     const mode=empty("execOperation");
     for(const [key,pair] of Object.entries(operations)){
       const option=el("option",tr(...pair));option.value=key;mode.append(option);
     }
     mode.value=last;
     drawExecutiveFields();
+    for(const [id,input] of Object.entries(inputs))if(byId(id))byId(id).value=input;
     if(executiveLast)renderExecutive(executiveLast);
   }
   function execField(host,id,label,kind,options={}){
@@ -497,6 +501,12 @@
         if(options[key]!==undefined)node[key]=options[key];
     }
     container.append(tag,node);host.append(container);
+  }
+  function resetExecutive(){
+    executiveLast=null;
+    ++executiveSequence;
+    byId("execRun").disabled=false;
+    empty("executiveOutput");
   }
   function drawExecutiveFields(){
     const host=empty("execParameters"), hint=byId("execHint");
@@ -620,6 +630,9 @@
     }
     const proof=el("details"), summary=el("summary",tr("المصادر والأدلة","Sources and evidence"));
     proof.append(summary,el("p","SHA-256 "+result.fingerprint,"g8-source-fingerprint"));
+    if(Object.keys(result.applied_parameters).length){
+      proof.append(el("h4",tr("معاملات التشغيل","Applied parameters")),execNode(result.applied_parameters));
+    }
     for(const source of result.sources){
       const row=el("p"), details=el("button",tr("عرض أدلة G7 المصرّح بها","View authorized G7 evidence"),"btn btn-ghost");
       details.type="button";
@@ -671,7 +684,13 @@
     byId("signalsForm").addEventListener("submit",event=>void run(event,"signals"));
     byId("simulationForm").addEventListener("submit",event=>void run(event,"simulation"));
     byId("executiveForm").addEventListener("submit", event=>void runExecutive(event));
-    byId("execOperation").addEventListener("change",drawExecutiveFields);
+    byId("execOperation").addEventListener("change",()=>{
+      resetExecutive();drawExecutiveFields();
+    });
+    byId("execParameters").addEventListener("input",resetExecutive);
+    byId("sources").addEventListener("change",resetExecutive);
+    byId("manualSources").addEventListener("input",resetExecutive);
+    byId("reloadReports").addEventListener("click",resetExecutive);
     byId("executiveLanguage").addEventListener("click",()=>{
       executiveLocale = executiveLocale==="ar"?"en":"ar";
       updateExecutiveLanguage();
