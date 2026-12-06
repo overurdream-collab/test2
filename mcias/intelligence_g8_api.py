@@ -1,7 +1,7 @@
 """G8 authenticated intelligence & Analysis Studio APIs. Nothing here settles a claim."""
 from typing import Literal
 from fastapi import APIRouter, Depends, Header, HTTPException, Query
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
@@ -208,3 +208,32 @@ def signal_review_summary(run_id: str, authorization: str | None = Header(defaul
                           db: Session = Depends(get_db)):
     actor = _actor(db, authorization, "intelligence.read")
     return _execute(db, lambda: reviews_summary(db, actor, run_id))
+
+
+class ExecutiveRequest(BaseModel):
+    """Input envelope only; operation handlers enforce their own closed schemas."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    operation: Literal["spend", "drivers", "providers", "signals", "scenario",
+                       "forecast", "query", "ask"]
+    report_ids: list[str] = Field(min_length=1, max_length=12)
+    parameters: dict = Field(default_factory=dict, max_length=12)
+
+
+@router.post("/executive")
+def executive_analysis(body: ExecutiveRequest,
+                       authorization: str | None = Header(default=None),
+                       db: Session = Depends(get_db)):
+    """Review-only dashboard on existing G7 authority; no policy or financial writes."""
+    actor = _actor(db, authorization, "intelligence.read")
+    # The existing endpoint for persisted analysis requires both permissions.
+    for permission in ("intelligence.run", "reports.read"):
+        require_organization(db, actor, actor.organization_id, permission)
+    # Arbitrary combinations of aggregate filters can reveal small cohorts
+    # by differencing. The claim floor is not an anonymity guarantee.
+    if body.operation != "spend":
+        require_organization(db, actor, actor.organization_id, "reports.details.read")
+    from mcias.intelligence_executive_gateway_g8 import execute
+    return _execute(db, lambda: execute(db, actor, body.operation, body.report_ids,
+                                        body.parameters))
