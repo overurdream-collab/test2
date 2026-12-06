@@ -57,4 +57,5 @@ createdb -h "$db_host" -U mcias_ci mcias_pilot_e2e
 createdb -h "$db_host" -U mcias_ci mcias_seed_e2e
 export MCIAS_TEST_DATABASE_URL="${dsn_prefix}mcias_pilot_e2e${dsn_suffix}"
 export MCIAS_SEED_TEST_DATABASE_URL="${dsn_prefix}mcias_seed_e2e${dsn_suffix}"
+MCIAS_TEST_DATABASE_URL="$MCIAS_SEED_TEST_DATABASE_URL" python -m alembic upgrade head
 python -m pytest "$@"
