@@ -56,22 +56,18 @@ def run_audit(db,actor,claim_id,policy:AuditPolicy,*,verified_authorization=None
         AuditSnapshot.policy_fingerprint==fp))
     if existing:
         return existing
-    checks=inspect_claim(db,claim,policy)
+    checks=inspect_claim(db,claim,policy,expected_tariff=policy.tariff)
     blocked=checks["review_required"] or checks["tariff"] is None or checks["contract"] is None
     if blocked:
         calculation={"status":"held","reason":"unresolved_reference_or_evidence",
             "claimed":str(claim.claimed_amount),"payable":None,"deductions":[],
             "policy_id":policy.policy_id,"source_id":claim.extracted_record_id}
     else:
-        # A G3 tariff is an upper-bound candidate; the financial policy must
-        # explicitly match the approved tariff, never silently substitute it.
-        if checks["tariff"].amount!=policy.tariff:
-            raise PolicyBlocked("financial policy tariff differs from approved G3 tariff")
         calculation=evaluate(claim.claimed_amount,claim.currency,policy,
             eligible=checks["eligible"],evidence_complete=checks["evidence_complete"],
             source_id=claim.extracted_record_id,contract_id=checks["contract"].id,
             beneficiary_enrollment_id=checks["enrollment"].id)
-    verification=verify(claim,checks["findings"],calculation)
+    verification=verify(claim,checks["findings"],calculation,policy=policy)
     snapshot=AuditSnapshot(organization_id=claim.organization_id,claim_id=claim.id,
         policy_id=policy.policy_id,policy_fingerprint=fp,calculation=calculation,
         findings={"agents":checks["findings"]},verification=verification,created_by=actor.id)

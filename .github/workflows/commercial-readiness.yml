@@ -26,9 +26,16 @@ jobs:
             sudo apt-get install -y --no-install-recommends postgresql-16 libseccomp2
           fi
           python -m pip install -e '.[test]'
-      - name: Run synthetic test suite with IP sockets denied
+      - name: Run the unchanged synthetic suite in a loopback-only namespace
         run: |
           set -eu
           py="$(command -v python)"
-          env -i PATH="/usr/lib/postgresql/16/bin:$(dirname "$py"):/usr/bin:/bin" LANG=C.UTF-8 HOME="$RUNNER_TEMP" \
-            "$py" scripts/check_offline_pilot.py -- bash scripts/run_synthetic_offline_postgres.sh -q -rs
+          sudo unshare --net --fork bash -c '
+            set -eu
+            ip link set dev lo up
+            runuser -u "$1" -- env -i PATH="/usr/lib/postgresql/16/bin:$(dirname "$2"):/usr/sbin:/usr/bin:/bin" LANG=C.UTF-8 HOME="$3" MCIAS_PILOT_DB_TRANSPORT=loopback \
+              bash scripts/run_synthetic_offline_postgres.sh -q -rs
+          ' mcias "$USER" "$py" "$RUNNER_TEMP"
+      - name: Verify the stricter no-IP process guard
+        run: |
+          python scripts/check_offline_pilot.py -- python -m pytest -q tests/test_g5_engine.py tests/test_g5_palermo_hardening.py tests/test_g8_intelligence.py
