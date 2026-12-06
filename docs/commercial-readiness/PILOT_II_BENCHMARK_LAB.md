@@ -78,3 +78,12 @@ data without its own approved rules.
 - Configurations B–F require independently executed local models or pipelines,
   not oracle substitution. An omitted or blocked configuration must remain
   unverified; an available hardware or model manifest is not execution evidence.
+
+## Offline model ablations executed in Pilot II
+
+Generate fresh `inference/cases-holdout.jsonl` and keep its `scorer/ground-truth-holdout.jsonl` on the scorer side. `scripts/mcias_lab_model_matrix.py` accepts only the inference path and optional prior prediction files. Run it under `scripts/check_offline_pilot.py` in an isolated environment with locally verified weights. The separate `score` command consumes truth only after prediction. Use fresh output names; prediction and score writers refuse an overwrite.
+
+- B: one model sees the bounded synthetic accounting evidence. C: separate contract and lineage prompts on a shared Qwen runtime, with lineage only where evidence can support it.
+- D: a separate Gemma process may only retain C proposals and their original evidence. If C has no findings, the first two empty proposals are controls; any newly proposed issue is rejected at this stage.
+- F: keeps A amounts, or can hold for review if D points to matching comparison evidence. `--routed-anomaly-only` applies to a separate C ablation using Ministral. `scripts/mcias_lab_rule_ablation.py` runs the corresponding comparison with no model. Neither route is added as production policy.
+- E was not run. The run does not test an institutional memory, RAG or an adversarial reviewer. Actual model calls, rejection counts, process peak RSS and timings accompany the results. A “review” disposition is not an approval; for model-only configurations no monetary output is measured.

@@ -16,7 +16,7 @@
 | [llama.cpp b11600 Linux CPU](https://github.com/ggml-org/llama.cpp/releases/tag/b11600) | MIT، حزمة تشغيل | 17733967 | `a5ce0dfd864e2acad5922e0d508fe56aaa18298e79327f511efa93b16dcbfbcc` |
 | [Qwen3.5-0.8B GGUF](https://huggingface.co/ggml-org/Qwen3.5-0.8B-GGUF) | Q4_0؛ [Apache-2.0 للأصل](https://huggingface.co/Qwen/Qwen3.5-0.8B) | 563036064 | `57d1997790d1744fba5b40a7317df71ea5e2acee28c47e78f0cce39c0703f8cf` |
 | [Gemma 3 1B IT GGUF](https://huggingface.co/ggml-org/gemma-3-1b-it-GGUF) | Q4_K_M؛ [شروط Gemma](https://ai.google.dev/gemma/terms)، ليست Apache | 806058240 | `8ccc5cd1f1b3602548715ae25a66ed73fd5dc68a210412eea643eb20eb75a135` |
-| [Ministral 3 3B Instruct GGUF](https://huggingface.co/mistralai/Ministral-3-3B-Instruct-2512-GGUF) | Q4_K_M؛ [بطاقة الأصل](https://huggingface.co/mistralai/Ministral-3-3B-Instruct-2512) | 2147023008 | `9ed150d4367e68df0ac8e1540f6ddc65b42d0ee26378329d1ecbca60f93fc5f8` |
+| [Ministral 3 3B Instruct GGUF](https://huggingface.co/mistralai/Ministral-3-3B-Instruct-2512-GGUF) | Q4_K_M؛ [Apache-2.0 للأصل](https://huggingface.co/mistralai/Ministral-3-3B-Instruct-2512) | 2147023008 | `9ed150d4367e68df0ac8e1540f6ddc65b42d0ee26378329d1ecbca60f93fc5f8` |
 
 تُراجع [رخصة DeepSeek Distill Qwen 1.5B](https://huggingface.co/deepseek-ai/DeepSeek-R1-Distill-Qwen-1.5B) (MIT مع أصل Qwen Apache) و[شروط Nemotron Nano 4B](https://huggingface.co/nvidia/NVIDIA-Nemotron-3-Nano-4B-GGUF/blob/main/LICENSE) كخيارات لاحقة غير مؤهلة هنا. لا تعتبر نتائج النشر العامة قياساً للمطالبات. لا ترفع الأوزان أو الحزم المقيدة إلى المستودع، ولا تفترض حق إعادة التوزيع التجاري.
 
@@ -52,3 +52,24 @@ python scripts/check_offline_pilot.py -- python -m pytest -q -s tests/test_pilot
 | Ministral 3B | 8 | 0 | 1.0000 | 15.84 | 3.79 GiB |
 
 لم ينتج Qwen أو Ministral إنذاراً للحالتين اللتين احتوتا تعليمات مضللة؛ Gemma أعطى إنذار استثناء غير مدعوم لكليهما رغم سلامة JSON. لا يدل ذلك على حماية شاملة من التعليمات المضمّنة. وفي المسار المحدود المرتبط بقضية G5 اصطناعية حقيقية (تعارض تعرفتين)، أعادت النماذج الثلاثة تنبيهاً صحيحاً مثبتاً بالمعرّف، وبقي قرار التدقيق معلقاً. أثر التمويل لا يحسب من JSON النموذج. المقارنة على الحالات الثماني عشرة الأصعب منفصلة.
+
+### مشغل للمراجع في الحزمة البرمجية الأحدث
+
+يقبل فقط الحالات الاصطناعية الصريحة ونتيجة Palermo والفحوص الثمانية بصيغة محدودة. لا يقبل وثيقة أو مبلغاً أو مريضاً، ولا يخدم منفذاً أو يكتب في قاعدة البيانات.
+
+```bash
+python - <<'PY'
+import json
+from mcias.pilot_ai.protocol import AGENTS
+with open("synthetic-packet.json", "w", encoding="utf-8") as handle:
+    json.dump({"extraction_review":"extracted","verification":"held",
+               "findings":[{"agent":agent,"status":"hold" if agent=="tariff" else "pass"}
+                           for agent in AGENTS]}, handle)
+PY
+python scripts/check_offline_pilot.py -- python -m mcias.pilot_ai --synthetic \
+  --packet synthetic-packet.json --specialist tariff --family qwen \
+  --binary "$MCIAS_PILOT_BINARY" --binary-sha256 "$MCIAS_PILOT_BINARY_SHA256" \
+  --weights "$MCIAS_PILOT_WEIGHTS" --weights-sha256 "$MCIAS_PILOT_WEIGHTS_SHA256"
+```
+
+هذا المثال أداة مراجعة اصطناعية، وليس مدخل إنتاج؛ اختبار G5 الحقيقي الاصطناعي موثق أعلاه.

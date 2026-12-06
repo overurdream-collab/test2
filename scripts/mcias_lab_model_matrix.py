@@ -71,7 +71,11 @@ def main():
     parser.add_argument("--model-family",choices=("qwen","gemma","ministral"))
     parser.add_argument("--proposals",type=Path)
     parser.add_argument("--rules",type=Path)
+    parser.add_argument("--routed-anomaly-only", action="store_true",
+        help="C-only ablation: invoke the model only on cases carrying historical comparison evidence.")
     args=parser.parse_args()
+    if args.routed_anomaly_only and args.mode!="C":
+        parser.error("routed anomaly ablation applies only to mode C")
     if args.mode!="F" and not all((args.binary,args.weights,args.model_family)):
         parser.error("a local executable and GGUF are required")
     if args.mode in ("D","F") and not args.proposals:
@@ -92,6 +96,9 @@ def main():
             # The first two empty proposals are controls: exercise the real
             # reviewer but do not admit any new finding through this route.
             groups=[("independent", proposed_codes or (CODES if index < 2 else ()))]
+        if args.routed_anomaly_only:
+            groups=[("lineage",("ANOMALY_SIGNAL",))] if any(
+                x["type"] == "source_comparison" for x in case["evidence"]) else []
         findings=[]
         for role,codes in groups:
             if not codes:
@@ -109,7 +116,7 @@ def main():
         print(key,len(findings),flush=True)
     put_jsonl(args.output,rows)
     args.metadata.write_text(json.dumps({
-        "model_family":args.model_family, "mode":args.mode, "actual_calls":calls, "rejected_responses":errors,
+        "model_family":args.model_family, "mode":args.mode, "routed_anomaly_only":args.routed_anomaly_only, "actual_calls":calls, "rejected_responses":errors,
         "process_seconds":round(time.monotonic()-start,3),
         "child_peak_rss_kib":resource.getrusage(resource.RUSAGE_CHILDREN).ru_maxrss,
         "vram_mib":0 if args.binary else None, "measurement":"CPU-only cold process; no GPU layers",

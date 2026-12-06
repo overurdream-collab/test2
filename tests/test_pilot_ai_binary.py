@@ -68,3 +68,19 @@ def test_live_offline_model_consumes_actual_synthetic_g5_snapshot(tmp_path, monk
     assert all(x.issue_code == "tariff_unresolved" for x in result.findings)
     assert snapshot.calculation["payable"] is None and snapshot.verification["status"] == "held"
     print(f"actual_model={family}; status={result.status}; findings={len(result.findings)}")
+
+
+def test_operator_packet_rejects_amounts_patient_fields_or_unreviewed_extraction(tmp_path):
+    import json
+    from mcias.pilot_ai.__main__ import synthetic_inputs
+
+    location = tmp_path / "packet.json"
+    payload = {"extraction_review":"extracted","verification":"held",
+               "findings":[{"agent":"tariff","status":"hold"}]}
+    location.write_text(json.dumps(payload), encoding="utf-8")
+    assert synthetic_inputs(location)["findings"] == payload["findings"]
+    for invalid in ({**payload,"patient":"synthetic"}, {**payload,"extraction_review":"review_required"},
+                    {**payload,"findings":[{"agent":"tariff","status":"hold","amount":10}]}):
+        location.write_text(json.dumps(invalid), encoding="utf-8")
+        with pytest.raises(ValueError):
+            synthetic_inputs(location)
