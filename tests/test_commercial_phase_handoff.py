@@ -1,13 +1,15 @@
 """Stored synthetic G4 data through G5/G6/G7/G8 services, not OCR or production."""
 
-from datetime import date
+from datetime import date, datetime, timedelta, timezone
 from decimal import Decimal
 from hashlib import sha256
 import hmac
 import json
 import secrets
+from types import SimpleNamespace
 
 import pytest
+from fastapi import HTTPException
 from sqlalchemy import create_engine, select
 from sqlalchemy.orm import Session
 
@@ -17,13 +19,15 @@ from mcias.audit_service import fingerprint_policy, run_audit
 from mcias.claim_batches import attach, resume, stage
 from mcias.governance_g6 import append_event, open_case
 from mcias.intelligence_service_g8 import create_run, verify_run
-from mcias.models import Base, Organization, SourceFile, User
+from mcias.models import Base, Organization, SessionToken, SourceFile, User
 from mcias.models_claims import ClaimEntry
 from mcias.models_ingestion import ExtractedSourceRecord, IngestionDocument, IngestionJob
 from mcias.models_reference import (
     BeneficiaryCategory, BeneficiaryEnrollment, ContractVersion, ProviderTariff,
 )
-from mcias.reporting_g7 import create_snapshot, verify_snapshot
+from mcias.reporting_g7 import _precision_review, create_snapshot, verify_snapshot
+from mcias.reporting_g7_explorer import entries as report_entries
+from mcias.palermo2 import verify as verify_palermo
 from tests.test_commercial_g5 import POLICY, _grant_permissions
 
 
@@ -46,8 +50,12 @@ def test_approved_g5_g6_flows_into_frozen_g7_and_review_only_g8(monkeypatch, ext
             db.add_all([proposer, reviewer])
             db.flush()
             _grant_permissions(db, proposer, "claims.read", "policies.approve",
-                               "governance.propose", "reports.read", "intelligence.run")
-            _grant_permissions(db, reviewer, "policies.review", "governance.approve")
+                               "governance.propose", "reports.read", "reports.details.read", "intelligence.run")
+            _grant_permissions(db, reviewer, "policies.review", "governance.approve", "reports.read")
+            tokens = [secrets.token_hex(24) for _ in range(2)]
+            for actor, token in zip((proposer, reviewer), tokens):
+                db.add(SessionToken(user_id=actor.id, token_hash=sha256(token.encode()).hexdigest(),
+                                    expires_at=datetime.now(timezone.utc) + timedelta(minutes=5)))
             dates = {"effective_from": date(2026, 1, 1), "effective_until": date(2027, 1, 1)}
             category = BeneficiaryCategory(organization_id=org.id, code="SYN", description="Synthetic")
             contract = ContractVersion(organization_id=org.id, provider_code="SYN-P",
@@ -99,6 +107,23 @@ def test_approved_g5_g6_flows_into_frozen_g7_and_review_only_g8(monkeypatch, ext
                 decision = append_event(db, proposer, case.id, "propose", {"reason_code": "SYN_PILOT"})
                 if extra_precision and index == 5:
                     assert Decimal(snapshot.calculation["claimed"]) == Decimal("200.13")
+                    raw = Decimal(str(entry.claimed_amount))
+                    replay = verify_palermo(entry, snapshot.findings["agents"], snapshot.calculation)
+                    assert _precision_review(raw, snapshot, snapshot.calculation, replay)
+                    alt = SimpleNamespace(claim_id=snapshot.claim_id, policy_id=snapshot.policy_id,
+                                          policy_fingerprint=snapshot.policy_fingerprint,
+                                          verification=dict(snapshot.verification))
+                    alt.verification.pop("precision_basis")
+                    assert _precision_review(raw, alt, snapshot.calculation, replay) is None
+                    alt.verification["precision_basis"] = dict(
+                        snapshot.verification["precision_basis"], policy_fingerprint="0"*64)
+                    assert _precision_review(raw, alt, snapshot.calculation, replay) is None
+                    alt.verification["precision_basis"] = dict(
+                        snapshot.verification["precision_basis"], rounding="HALF_EVEN")
+                    assert _precision_review(raw, alt, snapshot.calculation, replay) is None
+                    alt.verification["precision_basis"] = snapshot.verification["precision_basis"]
+                    assert _precision_review(raw, alt, snapshot.calculation,
+                        {"issues": replay["issues"] + ["calculation_fingerprint_mismatch"]}) is None
                 if index != 5 or extra_precision:
                     decision = append_event(db, reviewer, case.id, "approve", {})
                 lineage[entry.id] = (entry.extracted_record_id, snapshot.id, case.id, decision.id)
@@ -116,8 +141,27 @@ def test_approved_g5_g6_flows_into_frozen_g7_and_review_only_g8(monkeypatch, ext
             unapproved = next(row for row in report.dataset["rows"] if row["state"] == "held")
             assert unapproved["payable"] is None and unapproved["deduction"] is None
             assert unapproved["hold_reason"] == (
-                "unverified_calculation_hold" if extra_precision else "awaiting_verified_approval"
+                "policy_rounding_review_required" if extra_precision else "awaiting_verified_approval"
             )
+
+            if extra_precision:
+                evidence = unapproved["precision_review"]
+                assert Decimal(evidence["source_claimed"]) == Decimal("200.1250")
+                assert Decimal(evidence["policy_claimed"]) == Decimal("200.13")
+                assert evidence["precision"] == 2 and evidence["rounding"] == "HALF_UP"
+                assert Decimal(totals["approved_claimed"]) == Decimal("1000.00")
+                assert Decimal(totals["held_claimed"]) == Decimal("200.1250")
+                assert unapproved["audit_snapshot_id"] and evidence.keys() == {
+                    "source_claimed", "policy_claimed", "precision", "rounding"
+                }
+                kwargs = {"state": "held", "currency": "YER", "limit": 10, "offset": 0, "db": db}
+                from_authorized = report_entries(report.id, authorization="Bearer " + tokens[0], **kwargs)
+                assert from_authorized["items"][0]["precision_review"] == evidence
+                with pytest.raises(HTTPException) as denied:
+                    report_entries(report.id, authorization="Bearer " + tokens[1], **kwargs)
+                assert denied.value.status_code == 403
+            else:
+                assert "precision_review" not in unapproved
 
             analysis = create_run(db, proposer, "summary", [report.id],
                                   {"dimension": "provider", "min_group_size": 5})

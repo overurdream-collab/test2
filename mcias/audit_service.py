@@ -68,6 +68,17 @@ def run_audit(db,actor,claim_id,policy:AuditPolicy,*,verified_authorization=None
             source_id=claim.extracted_record_id,contract_id=checks["contract"].id,
             beneficiary_enrollment_id=checks["enrollment"].id)
     verification=verify(claim,checks["findings"],calculation,policy=policy)
+    if verification["status"] == "verified":
+        raw = Decimal(str(claim.claimed_amount))
+        used = Decimal(calculation["claimed"])
+        if raw != used:
+            # Record the applied basis only after verification against the signed policy.
+            # This is evidence for reviewers, never an authorization to settle.
+            verification["precision_basis"] = {
+                "schema": 1, "policy_fingerprint": fp,
+                "source_claimed": format(raw, "f"), "policy_claimed": format(used, "f"),
+                "precision": policy.precision, "rounding": policy.rounding,
+            }
     snapshot=AuditSnapshot(organization_id=claim.organization_id,claim_id=claim.id,
         policy_id=policy.policy_id,policy_fingerprint=fp,calculation=calculation,
         findings={"agents":checks["findings"]},verification=verification,created_by=actor.id)

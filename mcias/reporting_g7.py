@@ -3,7 +3,7 @@
 This is an engineering snapshot builder, NOT institutional approval of accounting policy.
 It must not change any G4, G5 or G6 record.
 """
-from decimal import Decimal, InvalidOperation
+from decimal import Decimal, DecimalException, InvalidOperation, ROUND_HALF_EVEN, ROUND_HALF_UP
 from hashlib import sha256
 import json
 from sqlalchemy import select
@@ -38,6 +38,39 @@ def number(value):
 def _same_org(obj, org):
     if obj.organization_id != org:
         raise ReportBlocked("cross-organization evidence mismatch")
+
+def _precision_review(claimed, snapshot, calculation, independent):
+    """Only label an attested mismatch; never make it payable in G7."""
+    verified = snapshot.verification
+    if (not isinstance(verified, dict) or not isinstance(calculation, dict)
+            or calculation.get("status") != "calculated"
+            or verified.get("status") != "verified" or verified.get("issues") != []
+            or verified.get("claim_id") != snapshot.claim_id
+            or calculation.get("policy_id") != snapshot.policy_id
+            or not calculation.get("fingerprint")
+            or verified.get("calculation_fingerprint") != calculation["fingerprint"]
+            or independent.get("issues") != ["invalid_monetary_values"]):
+        return None
+    basis = verified.get("precision_basis")
+    if (not isinstance(basis, dict) or basis.get("schema") != 1
+            or basis.get("policy_fingerprint") != snapshot.policy_fingerprint
+            or type(basis.get("precision")) is not int or basis["precision"] not in (0, 2, 4)
+            or not isinstance(basis.get("rounding"), str)):
+        return None
+    mode = {"HALF_UP": ROUND_HALF_UP, "HALF_EVEN": ROUND_HALF_EVEN}.get(basis["rounding"])
+    if mode is None:
+        return None
+    try:
+        raw = amount(basis.get("source_claimed"))
+        reconciled = amount(basis.get("policy_claimed"))
+        if (raw != claimed or raw == reconciled or reconciled != amount(calculation.get("claimed"))
+                or raw.quantize(Decimal(1).scaleb(-basis["precision"]), rounding=mode) != reconciled):
+            return None
+    except (ReportBlocked, DecimalException):
+        return None
+    return {"source_claimed": number(raw), "policy_claimed": number(reconciled),
+            "precision": basis["precision"], "rounding": basis["rounding"]}
+
 
 def freeze_batch(batch, claims, snapshots, cases, events):
     """Pure builder; never rounds or invents an institution's accounting policy."""
@@ -82,6 +115,7 @@ def freeze_batch(batch, claims, snapshots, cases, events):
         reason = "awaiting_verified_approval"
         payable = None
         deduction = None
+        precision_review = None
         if snapshot and latest and latest.kind == "approve":
             calc = snapshot.calculation
             findings = snapshot.findings.get("agents", []) if isinstance(snapshot.findings, dict) else []
@@ -106,7 +140,9 @@ def freeze_batch(batch, claims, snapshots, cases, events):
                 else:
                     reason = "financial_reconciliation_hold"
             else:
-                reason = "unverified_calculation_hold"
+                precision_review = _precision_review(claimed, snapshot, calc, independent)
+                reason = ("policy_rounding_review_required" if precision_review is not None
+                          else "unverified_calculation_hold")
         if latest and latest.kind == "object":
             state, reason = "held", "open_objection"
         item = {
@@ -123,6 +159,8 @@ def freeze_batch(batch, claims, snapshots, cases, events):
             "source_locator": claim.source_locator,
             "source_values": claim.source_values,
         }
+        if precision_review is not None:
+            item["precision_review"] = precision_review
         rows.append(item)
         tot = totals.setdefault(claim.currency, {
             "claimed": Decimal(0), "approved_claimed": Decimal(0),
