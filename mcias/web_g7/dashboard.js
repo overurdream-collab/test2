@@ -60,7 +60,7 @@
     $("logoutButton").hidden=true;
     $("connectionIndicator").classList.remove("connected");
     $("connectionIndicator").lastChild.textContent="غير متصل";
-    $("pdfButton").disabled=true;$("excelButton").disabled=true;
+    $("pdfButton").disabled=true;$("excelButton").disabled=true;$("reviewRegister").checked=false;
     clear($("currencyCards"));clear($("claimsRows"));clear($("archiveList"));
     clear($("statementResult"));$("beneficiaryToken").value="";
     $("password").value="";$("mfaCode").value="";
@@ -286,7 +286,8 @@
     const btn=kind==="pdf"?$("pdfButton"):$("excelButton");
     busy(btn,true);
     try {
-      const suffix=kind==="pdf"?"/pdf?lang=ar":"/excel?lang=ar";
+      const suffix=kind==="pdf"?"/pdf?lang=ar":"/excel?lang=ar"+
+        ($("reviewRegister").checked?"&include_review_register=true":"");
       const blob=await api("/api/v1/reports/snapshots/"+
         encodeURIComponent(state.current.id)+suffix,{binary:true});
       const objectUrl=URL.createObjectURL(blob);

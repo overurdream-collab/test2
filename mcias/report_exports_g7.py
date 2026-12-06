@@ -20,7 +20,49 @@ def _text_cell(sheet, row, column, value):
     cell.number_format = "@"
     return cell
 
-def render_xlsx(report, *, include_originals=False, language="en"):
+def _write_review_sheets(workbook, report, language):
+    rows = report.dataset["rows"]
+    if len(rows) > 10_000:
+        raise ReportBlocked("review worksheets limited to 10000 rows")
+    labels = {
+        "ar": (("المعتمدة", "المعلّقة للمراجعة"), "بصمة التقرير",
+               ("معرّف المطالبة", "العملة", "المبلغ المطالب به", "المستحق المعتمد",
+                "الخصم المعتمد", "سبب التعليق", "معرّف التدقيق", "مرجع الحوكمة")),
+        "en": (("Approved", "Held for review"), "Report SHA-256",
+               ("Claim ID", "Currency", "Claimed", "Approved payable", "Approved deduction",
+                "Hold reason", "Audit snapshot ID", "Governance case ID")),
+    }
+    (approved, held), source_label, headings = labels[language]
+    mapping = {key: workbook.create_sheet(title) for key, title in
+               (("approved", approved), ("held", held))}
+    fields = ("claim_id", "currency", "claimed", "payable", "deduction", "hold_reason",
+              "audit_snapshot_id", "governance_case_id")
+    for sheet in mapping.values():
+        sheet.sheet_view.rightToLeft = language == "ar"
+        _text_cell(sheet, 1, 1, source_label)
+        _text_cell(sheet, 1, 2, report.fingerprint)
+        sheet.freeze_panes = "A3"
+        for index, heading in enumerate(headings, start=1):
+            cell = _text_cell(sheet, 2, index, heading)
+            cell.font = Font(bold=True, color="FFFFFF")
+            cell.fill = PatternFill("solid", fgColor="243B53")
+            sheet.column_dimensions[cell.column_letter].width = 27
+    next_row = dict.fromkeys(mapping, 3)
+    for row in rows:
+        state = row["state"]
+        if (state not in mapping or state == "held" and
+                (row["payable"] is not None or row["deduction"] is not None)):
+            raise ReportBlocked("unexpected frozen review row")
+        sheet = mapping[state]
+        line = next_row[state]
+        next_row[state] += 1
+        for index, field in enumerate(fields, start=1):
+            _text_cell(sheet, line, index, row.get(field))
+    for state, sheet in mapping.items():
+        sheet.auto_filter.ref = f"A2:H{next_row[state] - 1}"
+
+
+def render_xlsx(report, *, include_originals=False, language="en", include_review_register=False):
     if language not in {"ar", "en"}:
         raise ReportBlocked("unsupported report language")
     verify_snapshot(report)
@@ -67,6 +109,8 @@ def render_xlsx(report, *, include_originals=False, language="en"):
             cell.alignment = Alignment(horizontal="right" if language == "ar" else "left")
     for cell in ws[9]:
         cell.alignment = Alignment(horizontal="center")
+    if include_review_register:
+        _write_review_sheets(wb, report, language)
     if include_originals:
         raw = wb.create_sheet("القيم الأصلية" if language == "ar" else "Original Source Values")
         raw.sheet_view.rightToLeft = language == "ar"

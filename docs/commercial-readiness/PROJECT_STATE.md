@@ -79,3 +79,8 @@ Status: synthetic engineering pilot, not institutional acceptance or production 
 - أدلة التسليم: [الحالة حسب A31–A37](PILOT_III_RESULTS_AR.md)، [المختبر والقياسات المستقلة](PILOT_III_HEALTHCARE_LAB_AR.md)، [دليل التشغيل](PILOT_III_OFFLINE_OPERATOR_AR.md). نقطة الاستئناف الأولى `4e47a1433ecd96e8393b3e2ab4eb9d668821da2e` اجتازت [فحص PostgreSQL/MDIA المعزول](https://github.com/overurdream-collab/test2/actions/runs/47698315818). حافظ على روابط PR #40 وبوابة الإنتاج المغلقة.
 
 - Independent review checkpoint: bind applied analysis parameters to the result digest without echoing Ask free text. Changing sources or inputs clears obsolete results; logout clears inputs. Duplicate scope guarding binds existing report/batch/claim identity, not semantic detection of all resubmissions.
+
+## مراجعة MIC_1st والنقل الانتقائي
+- مرجع MCIAS يبقى test2. [المصفوفة والأدلة](MIC_1ST_COMPARATIVE_REVIEW_AR.md) و[جرد الفروع](MIC_1ST_COMPARATIVE_REFS.tsv) يثبتان فحص 3 فروع MIC و33 فرع test2؛ اثنان من MIC متطابقان على مستوى شجرة الملفات.
+- أضفنا قالباً فارغاً يطابق G4، وورقتي مراجعة اختياريتين بصلاحيات G7، وحافظنا على مُسجِّلات التطبيق في Alembic. اختبرنا القالب حتى الاستيراد، المصنفين في متصفح معزول، منع المؤسسة الأخرى، وعدم تغيير المبالغ أو المخطط. لا استخدام لقواعد مالية أو نسخ ترحيلات MIC.
+- نقل NET/GROSS أو ربط فواتير الخدمة، دليل الترحيل ومشغّل Windows المغلق تتطلب مسارات تحقق منفصلة. لا دمج في main، ولا تغيير لـMIC أو MDIA، ولا اعتماد UAT-25 أو الانتقال التجاري.

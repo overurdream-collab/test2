@@ -1169,6 +1169,34 @@ function catalog(ctx) {
     card.append(form);
     root.append(card);
   }
+  if (["ingestion", "batches"].includes(kind) && allowed(ctx, "claims.import")) {
+    const template = panel(
+      L("قالب المطالبات الفارغ", "Blank claims template"),
+      L("حافظ على أسماء الأعمدة. أدخل التاريخ YYYY-MM-DD ورمز العملة من 3 أحرف كبيرة. اكتب المعرّفات كنص والمبلغ دون فواصل الآلاف أو صيغ Excel. لا تدخل أسماء المرضى.",
+        "Keep the column headers. Enter YYYY-MM-DD dates and a three-letter uppercase currency. Enter identifiers as text and amounts without group separators or formulas. Do not enter patient names."),
+      "claims",
+    );
+    const download = el("button", L("تنزيل القالب Excel", "Download Excel template"), "button secondary");
+    download.type = "button";
+    download.disabled = ctx.demo;
+    const output = el("div");
+    output.setAttribute("aria-live", "polite");
+    download.addEventListener("click", async () => {
+      if (download.disabled) return;
+      download.disabled = true;
+      output.replaceChildren();
+      try {
+        await ctx.api.download("/api/v1/claims/templates/claims.xlsx?lang=" + L("ar", "en"),
+          "MCIAS-Claims-Template.xlsx");
+      } catch (err) {
+        if (err.name !== "AbortError") output.replaceChildren(errorState(err));
+      } finally {
+        download.disabled = ctx.demo;
+      }
+    });
+    template.append(download, output);
+    root.append(template);
+  }
   if (kind === "batches" && allowed(ctx, "claims.import")) {
     root.append(
       operation(

@@ -1,5 +1,6 @@
 """Tenant-isolated G4 batch and claim API."""
-from fastapi import APIRouter, Depends, Header, HTTPException, Query
+from typing import Literal
+from fastapi import APIRouter, Depends, Header, HTTPException, Query, Response
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 from mcias.app import get_db
@@ -7,6 +8,7 @@ from mcias.auth import resolve_user
 from mcias.tenant import require_organization
 from mcias.models_claims import ClaimBatch, ClaimEntry, ClaimAttachment
 from mcias.claim_batches import BatchConflict, stage, preview, resume, attach
+from mcias.claim_template_g4 import render_claim_template
 
 router=APIRouter(prefix="/api/v1/claims",tags=["claims"])
 
@@ -26,6 +28,17 @@ def _run(db,fn):
     except __import__("sqlalchemy").exc.IntegrityError as exc:
         db.rollback()
         raise HTTPException(409,"claim integrity constraint") from exc
+
+@router.get("/templates/claims.xlsx")
+def claim_template(lang: Literal["ar", "en"] = Query("ar"),
+                   authorization: str | None = Header(default=None),
+                   db: Session = Depends(get_db)):
+    _actor(db, authorization, "claims.import")
+    return Response(render_claim_template(lang),
+        media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+        headers={"Content-Disposition": 'attachment; filename="MCIAS-Claims-Template.xlsx"',
+                 "Cache-Control": "no-store"})
+
 
 @router.post("/batches/from-document/{document_id}",status_code=201)
 def create_batch(document_id: str,authorization: str | None=Header(default=None),

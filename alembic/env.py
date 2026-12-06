@@ -10,7 +10,7 @@ def migration_database_url():
 from mcias.models import Base
 config = context.config
 if config.config_file_name:
-    fileConfig(config.config_file_name)
+    fileConfig(config.config_file_name, disable_existing_loggers=False)
 target_metadata = Base.metadata
 
 def run_migrations_offline():
