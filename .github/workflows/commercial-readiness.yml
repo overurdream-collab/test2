@@ -1,0 +1,34 @@
+name: MCIAS commercial-readiness offline pilot
+on:
+  push:
+    branches: [development/commercial-readiness]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  synthetic-postgres-offline:
+    if: github.ref == 'refs/heads/development/commercial-readiness'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Prepare development dependencies online
+        run: |
+          if [ ! -x /usr/lib/postgresql/16/bin/postgres ]; then
+            sudo apt-get update
+            sudo apt-get install -y --no-install-recommends postgresql-16 libseccomp2
+          fi
+          python -m pip install -e '.[test]'
+      - name: Run synthetic test suite with IP sockets denied
+        run: |
+          set -eu
+          py="$(command -v python)"
+          env -i PATH="/usr/lib/postgresql/16/bin:$(dirname "$py"):/usr/bin:/bin" LANG=C.UTF-8 HOME="$RUNNER_TEMP" \
+            "$py" scripts/check_offline_pilot.py -- bash scripts/run_synthetic_offline_postgres.sh -q -rs
