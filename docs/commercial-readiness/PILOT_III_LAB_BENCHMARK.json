@@ -1,0 +1,1528 @@
+{
+  "detector_file_sha256": "e8371a57c80ed5db1932a89fa2932cce8c5bd9fb409927028a1a20b2eece306e",
+  "machine": "Linux x86_64, Python 3.12.16, Xeon Platinum 8573C, 9 visible logical CPUs",
+  "results": {
+    "10000": {
+      "baseline_performance": {
+        "cpu_s": 0.1599,
+        "elapsed_s": 0.1599,
+        "peak_rss_kib_linux": 16512
+      },
+      "baseline_validation": {
+        "claim_count": 10000,
+        "claim_level": {
+          "f1": 0.3684210526315789,
+          "false_negative_rate": 0.7666666666666667,
+          "false_positive_rate": 0.0006109979633401223,
+          "fn": 138,
+          "fp": 6,
+          "precision": 0.875,
+          "recall": 0.23333333333333334,
+          "tn": 9814,
+          "tp": 42
+        },
+        "claim_sha256": "0223c6f870c789ba70a701276cb1f12073d562f335c2169c41e6911d985a90b4",
+        "negative_control_count": 24,
+        "negative_control_false_positives": 0,
+        "per_scenario_episode_counts": {
+          "ceiling_overrun": {
+            "any_flag": 6,
+            "matching_reason": 6,
+            "total": 6
+          },
+          "contradictory_money": {
+            "any_flag": 6,
+            "matching_reason": 6,
+            "total": 6
+          },
+          "duplicate_claim": {
+            "any_flag": 6,
+            "matching_reason": 6,
+            "total": 6
+          },
+          "family_frequency": {
+            "any_flag": 0,
+            "matching_reason": 0,
+            "total": 6
+          },
+          "individual_frequency": {
+            "any_flag": 0,
+            "matching_reason": 0,
+            "total": 6
+          },
+          "inflated_invoice": {
+            "any_flag": 6,
+            "matching_reason": 6,
+            "total": 6
+          },
+          "insurer_processing_outlier": {
+            "any_flag": 6,
+            "matching_reason": 6,
+            "total": 6
+          },
+          "legitimate_chronic": {
+            "any_flag": 0,
+            "matching_reason": 0,
+            "total": 6
+          },
+          "legitimate_high_cost": {
+            "any_flag": 0,
+            "matching_reason": 0,
+            "total": 6
+          },
+          "missing_document": {
+            "any_flag": 6,
+            "matching_reason": 6,
+            "total": 6
+          },
+          "provider_processing_outlier": {
+            "any_flag": 6,
+            "matching_reason": 6,
+            "total": 6
+          },
+          "provider_switching": {
+            "any_flag": 0,
+            "matching_reason": 0,
+            "total": 6
+          },
+          "relationship_concentration": {
+            "any_flag": 0,
+            "matching_reason": 0,
+            "total": 6
+          },
+          "repeated_dispensing": {
+            "any_flag": 0,
+            "matching_reason": 0,
+            "total": 6
+          },
+          "repeated_test": {
+            "any_flag": 0,
+            "matching_reason": 0,
+            "total": 6
+          },
+          "service_fragmentation": {
+            "any_flag": 0,
+            "matching_reason": 0,
+            "total": 6
+          },
+          "tariff_conflict": {
+            "any_flag": 0,
+            "matching_reason": 0,
+            "total": 6
+          },
+          "unit_price_shift": {
+            "any_flag": 0,
+            "matching_reason": 0,
+            "total": 6
+          }
+        },
+        "reason_pairs": {
+          "correct": 42,
+          "expected": 180,
+          "precision": 0.875,
+          "predicted": 48,
+          "recall": 0.23333333333333334
+        },
+        "split": "holdout"
+      },
+      "g8_review_detectors": {
+        "network": {
+          "performance": {
+            "cpu_s": 0.1683,
+            "elapsed_s": 0.1683,
+            "peak_rss_kib_linux": 28404
+          },
+          "scope": "advisory only",
+          "validation": {
+            "claim_count": 10000,
+            "claim_level": {
+              "f1": 0.9752066115702479,
+              "false_negative_rate": 0.016666666666666666,
+              "false_positive_rate": 0.0006109979633401223,
+              "fn": 3,
+              "fp": 6,
+              "precision": 0.9672131147540983,
+              "recall": 0.9833333333333333,
+              "tn": 9814,
+              "tp": 177
+            },
+            "claim_sha256": "0223c6f870c789ba70a701276cb1f12073d562f335c2169c41e6911d985a90b4",
+            "negative_control_count": 24,
+            "negative_control_false_positives": 0,
+            "per_scenario_episode_counts": {
+              "ceiling_overrun": {
+                "any_flag": 6,
+                "matching_reason": 6,
+                "total": 6
+              },
+              "contradictory_money": {
+                "any_flag": 6,
+                "matching_reason": 6,
+                "total": 6
+              },
+              "duplicate_claim": {
+                "any_flag": 6,
+                "matching_reason": 6,
+                "total": 6
+              },
+              "family_frequency": {
+                "any_flag": 6,
+                "matching_reason": 6,
+                "total": 6
+              },
+              "individual_frequency": {
+                "any_flag": 6,
+                "matching_reason": 6,
+                "total": 6
+              },
+              "inflated_invoice": {
+                "any_flag": 6,
+                "matching_reason": 6,
+                "total": 6
+              },
+              "insurer_processing_outlier": {
+                "any_flag": 6,
+                "matching_reason": 6,
+                "total": 6
+              },
+              "legitimate_chronic": {
+                "any_flag": 0,
+                "matching_reason": 0,
+                "total": 6
+              },
+              "legitimate_high_cost": {
+                "any_flag": 0,
+                "matching_reason": 0,
+                "total": 6
+              },
+              "missing_document": {
+                "any_flag": 6,
+                "matching_reason": 6,
+                "total": 6
+              },
+              "provider_processing_outlier": {
+                "any_flag": 6,
+                "matching_reason": 6,
+                "total": 6
+              },
+              "provider_switching": {
+                "any_flag": 5,
+                "matching_reason": 5,
+                "total": 6
+              },
+              "relationship_concentration": {
+                "any_flag": 6,
+                "matching_reason": 6,
+                "total": 6
+              },
+              "repeated_dispensing": {
+                "any_flag": 6,
+                "matching_reason": 6,
+                "total": 6
+              },
+              "repeated_test": {
+                "any_flag": 6,
+                "matching_reason": 6,
+                "total": 6
+              },
+              "service_fragmentation": {
+                "any_flag": 6,
+                "matching_reason": 6,
+                "total": 6
+              },
+              "tariff_conflict": {
+                "any_flag": 6,
+                "matching_reason": 6,
+                "total": 6
+              },
+              "unit_price_shift": {
+                "any_flag": 6,
+                "matching_reason": 6,
+                "total": 6
+              }
+            },
+            "reason_pairs": {
+              "correct": 177,
+              "expected": 180,
+              "precision": 0.7866666666666666,
+              "predicted": 225,
+              "recall": 0.9833333333333333
+            },
+            "split": "holdout"
+          }
+        },
+        "rules": {
+          "performance": {
+            "cpu_s": 0.2098,
+            "elapsed_s": 0.2099,
+            "peak_rss_kib_linux": 24320
+          },
+          "scope": "advisory only",
+          "validation": {
+            "claim_count": 10000,
+            "claim_level": {
+              "f1": 0.5238095238095238,
+              "false_negative_rate": 0.6333333333333333,
+              "false_positive_rate": 0.0006109979633401223,
+              "fn": 114,
+              "fp": 6,
+              "precision": 0.9166666666666666,
+              "recall": 0.36666666666666664,
+              "tn": 9814,
+              "tp": 66
+            },
+            "claim_sha256": "0223c6f870c789ba70a701276cb1f12073d562f335c2169c41e6911d985a90b4",
+            "negative_control_count": 24,
+            "negative_control_false_positives": 0,
+            "per_scenario_episode_counts": {
+              "ceiling_overrun": {
+                "any_flag": 6,
+                "matching_reason": 6,
+                "total": 6
+              },
+              "contradictory_money": {
+                "any_flag": 6,
+                "matching_reason": 6,
+                "total": 6
+              },
+              "duplicate_claim": {
+                "any_flag": 6,
+                "matching_reason": 6,
+                "total": 6
+              },
+              "family_frequency": {
+                "any_flag": 0,
+                "matching_reason": 0,
+                "total": 6
+              },
+              "individual_frequency": {
+                "any_flag": 0,
+                "matching_reason": 0,
+                "total": 6
+              },
+              "inflated_invoice": {
+                "any_flag": 6,
+                "matching_reason": 6,
+                "total": 6
+              },
+              "insurer_processing_outlier": {
+                "any_flag": 6,
+                "matching_reason": 6,
+                "total": 6
+              },
+              "legitimate_chronic": {
+                "any_flag": 0,
+                "matching_reason": 0,
+                "total": 6
+              },
+              "legitimate_high_cost": {
+                "any_flag": 0,
+                "matching_reason": 0,
+                "total": 6
+              },
+              "missing_document": {
+                "any_flag": 6,
+                "matching_reason": 6,
+                "total": 6
+              },
+              "provider_processing_outlier": {
+                "any_flag": 6,
+                "matching_reason": 6,
+                "total": 6
+              },
+              "provider_switching": {
+                "any_flag": 0,
+                "matching_reason": 0,
+                "total": 6
+              },
+              "relationship_concentration": {
+                "any_flag": 0,
+                "matching_reason": 0,
+                "total": 6
+              },
+              "repeated_dispensing": {
+                "any_flag": 0,
+                "matching_reason": 0,
+                "total": 6
+              },
+              "repeated_test": {
+                "any_flag": 0,
+                "matching_reason": 0,
+                "total": 6
+              },
+              "service_fragmentation": {
+                "any_flag": 6,
+                "matching_reason": 6,
+                "total": 6
+              },
+              "tariff_conflict": {
+                "any_flag": 6,
+                "matching_reason": 6,
+                "total": 6
+              },
+              "unit_price_shift": {
+                "any_flag": 0,
+                "matching_reason": 0,
+                "total": 6
+              }
+            },
+            "reason_pairs": {
+              "correct": 66,
+              "expected": 180,
+              "precision": 0.8461538461538461,
+              "predicted": 78,
+              "recall": 0.36666666666666664
+            },
+            "split": "holdout"
+          }
+        },
+        "temporal": {
+          "performance": {
+            "cpu_s": 0.1699,
+            "elapsed_s": 0.1699,
+            "peak_rss_kib_linux": 26364
+          },
+          "scope": "advisory only",
+          "validation": {
+            "claim_count": 10000,
+            "claim_level": {
+              "f1": 0.8623853211009175,
+              "false_negative_rate": 0.21666666666666667,
+              "false_positive_rate": 0.0006109979633401223,
+              "fn": 39,
+              "fp": 6,
+              "precision": 0.9591836734693877,
+              "recall": 0.7833333333333333,
+              "tn": 9814,
+              "tp": 141
+            },
+            "claim_sha256": "0223c6f870c789ba70a701276cb1f12073d562f335c2169c41e6911d985a90b4",
+            "negative_control_count": 24,
+            "negative_control_false_positives": 0,
+            "per_scenario_episode_counts": {
+              "ceiling_overrun": {
+                "any_flag": 6,
+                "matching_reason": 6,
+                "total": 6
+              },
+              "contradictory_money": {
+                "any_flag": 6,
+                "matching_reason": 6,
+                "total": 6
+              },
+              "duplicate_claim": {
+                "any_flag": 6,
+                "matching_reason": 6,
+                "total": 6
+              },
+              "family_frequency": {
+                "any_flag": 0,
+                "matching_reason": 0,
+                "total": 6
+              },
+              "individual_frequency": {
+                "any_flag": 6,
+                "matching_reason": 6,
+                "total": 6
+              },
+              "inflated_invoice": {
+                "any_flag": 6,
+                "matching_reason": 6,
+                "total": 6
+              },
+              "insurer_processing_outlier": {
+                "any_flag": 6,
+                "matching_reason": 6,
+                "total": 6
+              },
+              "legitimate_chronic": {
+                "any_flag": 0,
+                "matching_reason": 0,
+                "total": 6
+              },
+              "legitimate_high_cost": {
+                "any_flag": 0,
+                "matching_reason": 0,
+                "total": 6
+              },
+              "missing_document": {
+                "any_flag": 6,
+                "matching_reason": 6,
+                "total": 6
+              },
+              "provider_processing_outlier": {
+                "any_flag": 6,
+                "matching_reason": 6,
+                "total": 6
+              },
+              "provider_switching": {
+                "any_flag": 5,
+                "matching_reason": 5,
+                "total": 6
+              },
+              "relationship_concentration": {
+                "any_flag": 0,
+                "matching_reason": 0,
+                "total": 6
+              },
+              "repeated_dispensing": {
+                "any_flag": 6,
+                "matching_reason": 6,
+                "total": 6
+              },
+              "repeated_test": {
+                "any_flag": 6,
+                "matching_reason": 6,
+                "total": 6
+              },
+              "service_fragmentation": {
+                "any_flag": 6,
+                "matching_reason": 6,
+                "total": 6
+              },
+              "tariff_conflict": {
+                "any_flag": 6,
+                "matching_reason": 6,
+                "total": 6
+              },
+              "unit_price_shift": {
+                "any_flag": 6,
+                "matching_reason": 6,
+                "total": 6
+              }
+            },
+            "reason_pairs": {
+              "correct": 141,
+              "expected": 180,
+              "precision": 0.9215686274509803,
+              "predicted": 153,
+              "recall": 0.7833333333333333
+            },
+            "split": "holdout"
+          }
+        }
+      },
+      "generator": {
+        "cpu_s": 0.7099,
+        "elapsed_s": 0.7115,
+        "observation_bytes": 10164432,
+        "peak_rss_kib_linux": 27648
+      }
+    },
+    "100000": {
+      "baseline_performance": {
+        "cpu_s": 1.3745,
+        "elapsed_s": 1.3802,
+        "peak_rss_kib_linux": 70628
+      },
+      "baseline_validation": {
+        "claim_count": 100000,
+        "claim_level": {
+          "f1": 0.38004750593824227,
+          "false_negative_rate": 0.7575757575757576,
+          "false_positive_rate": 0.000673331973066721,
+          "fn": 1500,
+          "fp": 66,
+          "precision": 0.8791208791208791,
+          "recall": 0.24242424242424243,
+          "tn": 97954,
+          "tp": 480
+        },
+        "claim_sha256": "605db2b2046c19f2fe0ab2ee99a64db30ad8ca66f4941a5f0f1fb350fb091c72",
+        "negative_control_count": 264,
+        "negative_control_false_positives": 0,
+        "per_scenario_episode_counts": {
+          "ceiling_overrun": {
+            "any_flag": 66,
+            "matching_reason": 66,
+            "total": 66
+          },
+          "contradictory_money": {
+            "any_flag": 66,
+            "matching_reason": 66,
+            "total": 66
+          },
+          "duplicate_claim": {
+            "any_flag": 66,
+            "matching_reason": 66,
+            "total": 66
+          },
+          "family_frequency": {
+            "any_flag": 0,
+            "matching_reason": 0,
+            "total": 66
+          },
+          "individual_frequency": {
+            "any_flag": 0,
+            "matching_reason": 0,
+            "total": 66
+          },
+          "inflated_invoice": {
+            "any_flag": 66,
+            "matching_reason": 66,
+            "total": 66
+          },
+          "insurer_processing_outlier": {
+            "any_flag": 65,
+            "matching_reason": 65,
+            "total": 66
+          },
+          "legitimate_chronic": {
+            "any_flag": 0,
+            "matching_reason": 0,
+            "total": 66
+          },
+          "legitimate_high_cost": {
+            "any_flag": 0,
+            "matching_reason": 0,
+            "total": 66
+          },
+          "missing_document": {
+            "any_flag": 66,
+            "matching_reason": 66,
+            "total": 66
+          },
+          "provider_processing_outlier": {
+            "any_flag": 66,
+            "matching_reason": 66,
+            "total": 66
+          },
+          "provider_switching": {
+            "any_flag": 0,
+            "matching_reason": 0,
+            "total": 66
+          },
+          "relationship_concentration": {
+            "any_flag": 0,
+            "matching_reason": 0,
+            "total": 66
+          },
+          "repeated_dispensing": {
+            "any_flag": 0,
+            "matching_reason": 0,
+            "total": 66
+          },
+          "repeated_test": {
+            "any_flag": 0,
+            "matching_reason": 0,
+            "total": 66
+          },
+          "service_fragmentation": {
+            "any_flag": 0,
+            "matching_reason": 0,
+            "total": 66
+          },
+          "tariff_conflict": {
+            "any_flag": 0,
+            "matching_reason": 0,
+            "total": 66
+          },
+          "unit_price_shift": {
+            "any_flag": 19,
+            "matching_reason": 0,
+            "total": 66
+          }
+        },
+        "reason_pairs": {
+          "correct": 461,
+          "expected": 1980,
+          "precision": 0.8443223443223443,
+          "predicted": 546,
+          "recall": 0.23282828282828283
+        },
+        "split": "holdout"
+      },
+      "g8_review_detectors": {
+        "network": {
+          "performance": {
+            "cpu_s": 2.1179,
+            "elapsed_s": 2.1202,
+            "peak_rss_kib_linux": 193096
+          },
+          "scope": "advisory only",
+          "validation": {
+            "claim_count": 100000,
+            "claim_level": {
+              "f1": 0.9772556860784803,
+              "false_negative_rate": 0.012626262626262626,
+              "false_positive_rate": 0.000673331973066721,
+              "fn": 25,
+              "fp": 66,
+              "precision": 0.9673428995546759,
+              "recall": 0.9873737373737373,
+              "tn": 97954,
+              "tp": 1955
+            },
+            "claim_sha256": "605db2b2046c19f2fe0ab2ee99a64db30ad8ca66f4941a5f0f1fb350fb091c72",
+            "negative_control_count": 264,
+            "negative_control_false_positives": 0,
+            "per_scenario_episode_counts": {
+              "ceiling_overrun": {
+                "any_flag": 66,
+                "matching_reason": 66,
+                "total": 66
+              },
+              "contradictory_money": {
+                "any_flag": 66,
+                "matching_reason": 66,
+                "total": 66
+              },
+              "duplicate_claim": {
+                "any_flag": 66,
+                "matching_reason": 66,
+                "total": 66
+              },
+              "family_frequency": {
+                "any_flag": 66,
+                "matching_reason": 66,
+                "total": 66
+              },
+              "individual_frequency": {
+                "any_flag": 66,
+                "matching_reason": 66,
+                "total": 66
+              },
+              "inflated_invoice": {
+                "any_flag": 66,
+                "matching_reason": 66,
+                "total": 66
+              },
+              "insurer_processing_outlier": {
+                "any_flag": 65,
+                "matching_reason": 65,
+                "total": 66
+              },
+              "legitimate_chronic": {
+                "any_flag": 0,
+                "matching_reason": 0,
+                "total": 66
+              },
+              "legitimate_high_cost": {
+                "any_flag": 0,
+                "matching_reason": 0,
+                "total": 66
+              },
+              "missing_document": {
+                "any_flag": 66,
+                "matching_reason": 66,
+                "total": 66
+              },
+              "provider_processing_outlier": {
+                "any_flag": 66,
+                "matching_reason": 66,
+                "total": 66
+              },
+              "provider_switching": {
+                "any_flag": 58,
+                "matching_reason": 58,
+                "total": 66
+              },
+              "relationship_concentration": {
+                "any_flag": 66,
+                "matching_reason": 66,
+                "total": 66
+              },
+              "repeated_dispensing": {
+                "any_flag": 66,
+                "matching_reason": 66,
+                "total": 66
+              },
+              "repeated_test": {
+                "any_flag": 66,
+                "matching_reason": 66,
+                "total": 66
+              },
+              "service_fragmentation": {
+                "any_flag": 66,
+                "matching_reason": 66,
+                "total": 66
+              },
+              "tariff_conflict": {
+                "any_flag": 66,
+                "matching_reason": 66,
+                "total": 66
+              },
+              "unit_price_shift": {
+                "any_flag": 66,
+                "matching_reason": 66,
+                "total": 66
+              }
+            },
+            "reason_pairs": {
+              "correct": 1955,
+              "expected": 1980,
+              "precision": 0.781374900079936,
+              "predicted": 2502,
+              "recall": 0.9873737373737373
+            },
+            "split": "holdout"
+          }
+        },
+        "rules": {
+          "performance": {
+            "cpu_s": 2.2348,
+            "elapsed_s": 2.2377,
+            "peak_rss_kib_linux": 148724
+          },
+          "scope": "advisory only",
+          "validation": {
+            "claim_count": 100000,
+            "claim_level": {
+              "f1": 0.5333333333333333,
+              "false_negative_rate": 0.6242424242424243,
+              "false_positive_rate": 0.000673331973066721,
+              "fn": 1236,
+              "fp": 66,
+              "precision": 0.9185185185185185,
+              "recall": 0.37575757575757573,
+              "tn": 97954,
+              "tp": 744
+            },
+            "claim_sha256": "605db2b2046c19f2fe0ab2ee99a64db30ad8ca66f4941a5f0f1fb350fb091c72",
+            "negative_control_count": 264,
+            "negative_control_false_positives": 0,
+            "per_scenario_episode_counts": {
+              "ceiling_overrun": {
+                "any_flag": 66,
+                "matching_reason": 66,
+                "total": 66
+              },
+              "contradictory_money": {
+                "any_flag": 66,
+                "matching_reason": 66,
+                "total": 66
+              },
+              "duplicate_claim": {
+                "any_flag": 66,
+                "matching_reason": 66,
+                "total": 66
+              },
+              "family_frequency": {
+                "any_flag": 0,
+                "matching_reason": 0,
+                "total": 66
+              },
+              "individual_frequency": {
+                "any_flag": 0,
+                "matching_reason": 0,
+                "total": 66
+              },
+              "inflated_invoice": {
+                "any_flag": 66,
+                "matching_reason": 66,
+                "total": 66
+              },
+              "insurer_processing_outlier": {
+                "any_flag": 65,
+                "matching_reason": 65,
+                "total": 66
+              },
+              "legitimate_chronic": {
+                "any_flag": 0,
+                "matching_reason": 0,
+                "total": 66
+              },
+              "legitimate_high_cost": {
+                "any_flag": 0,
+                "matching_reason": 0,
+                "total": 66
+              },
+              "missing_document": {
+                "any_flag": 66,
+                "matching_reason": 66,
+                "total": 66
+              },
+              "provider_processing_outlier": {
+                "any_flag": 66,
+                "matching_reason": 66,
+                "total": 66
+              },
+              "provider_switching": {
+                "any_flag": 0,
+                "matching_reason": 0,
+                "total": 66
+              },
+              "relationship_concentration": {
+                "any_flag": 0,
+                "matching_reason": 0,
+                "total": 66
+              },
+              "repeated_dispensing": {
+                "any_flag": 0,
+                "matching_reason": 0,
+                "total": 66
+              },
+              "repeated_test": {
+                "any_flag": 0,
+                "matching_reason": 0,
+                "total": 66
+              },
+              "service_fragmentation": {
+                "any_flag": 66,
+                "matching_reason": 66,
+                "total": 66
+              },
+              "tariff_conflict": {
+                "any_flag": 66,
+                "matching_reason": 66,
+                "total": 66
+              },
+              "unit_price_shift": {
+                "any_flag": 19,
+                "matching_reason": 0,
+                "total": 66
+              }
+            },
+            "reason_pairs": {
+              "correct": 725,
+              "expected": 1980,
+              "precision": 0.8276255707762558,
+              "predicted": 876,
+              "recall": 0.3661616161616162
+            },
+            "split": "holdout"
+          }
+        },
+        "temporal": {
+          "performance": {
+            "cpu_s": 1.9656,
+            "elapsed_s": 1.9694,
+            "peak_rss_kib_linux": 170952
+          },
+          "scope": "advisory only",
+          "validation": {
+            "claim_count": 100000,
+            "claim_level": {
+              "f1": 0.8649098474341192,
+              "false_negative_rate": 0.21262626262626264,
+              "false_positive_rate": 0.000673331973066721,
+              "fn": 421,
+              "fp": 66,
+              "precision": 0.9593846153846154,
+              "recall": 0.7873737373737374,
+              "tn": 97954,
+              "tp": 1559
+            },
+            "claim_sha256": "605db2b2046c19f2fe0ab2ee99a64db30ad8ca66f4941a5f0f1fb350fb091c72",
+            "negative_control_count": 264,
+            "negative_control_false_positives": 0,
+            "per_scenario_episode_counts": {
+              "ceiling_overrun": {
+                "any_flag": 66,
+                "matching_reason": 66,
+                "total": 66
+              },
+              "contradictory_money": {
+                "any_flag": 66,
+                "matching_reason": 66,
+                "total": 66
+              },
+              "duplicate_claim": {
+                "any_flag": 66,
+                "matching_reason": 66,
+                "total": 66
+              },
+              "family_frequency": {
+                "any_flag": 0,
+                "matching_reason": 0,
+                "total": 66
+              },
+              "individual_frequency": {
+                "any_flag": 66,
+                "matching_reason": 66,
+                "total": 66
+              },
+              "inflated_invoice": {
+                "any_flag": 66,
+                "matching_reason": 66,
+                "total": 66
+              },
+              "insurer_processing_outlier": {
+                "any_flag": 65,
+                "matching_reason": 65,
+                "total": 66
+              },
+              "legitimate_chronic": {
+                "any_flag": 0,
+                "matching_reason": 0,
+                "total": 66
+              },
+              "legitimate_high_cost": {
+                "any_flag": 0,
+                "matching_reason": 0,
+                "total": 66
+              },
+              "missing_document": {
+                "any_flag": 66,
+                "matching_reason": 66,
+                "total": 66
+              },
+              "provider_processing_outlier": {
+                "any_flag": 66,
+                "matching_reason": 66,
+                "total": 66
+              },
+              "provider_switching": {
+                "any_flag": 58,
+                "matching_reason": 58,
+                "total": 66
+              },
+              "relationship_concentration": {
+                "any_flag": 0,
+                "matching_reason": 0,
+                "total": 66
+              },
+              "repeated_dispensing": {
+                "any_flag": 66,
+                "matching_reason": 66,
+                "total": 66
+              },
+              "repeated_test": {
+                "any_flag": 66,
+                "matching_reason": 66,
+                "total": 66
+              },
+              "service_fragmentation": {
+                "any_flag": 66,
+                "matching_reason": 66,
+                "total": 66
+              },
+              "tariff_conflict": {
+                "any_flag": 66,
+                "matching_reason": 66,
+                "total": 66
+              },
+              "unit_price_shift": {
+                "any_flag": 66,
+                "matching_reason": 66,
+                "total": 66
+              }
+            },
+            "reason_pairs": {
+              "correct": 1559,
+              "expected": 1980,
+              "precision": 0.9116959064327486,
+              "predicted": 1710,
+              "recall": 0.7873737373737374
+            },
+            "split": "holdout"
+          }
+        }
+      },
+      "generator": {
+        "cpu_s": 3.6857,
+        "elapsed_s": 3.6948,
+        "observation_bytes": 85595239,
+        "peak_rss_kib_linux": 132736
+      }
+    },
+    "50000": {
+      "baseline_performance": {
+        "cpu_s": 0.7629,
+        "elapsed_s": 0.7731,
+        "peak_rss_kib_linux": 40628
+      },
+      "baseline_validation": {
+        "claim_count": 50000,
+        "claim_level": {
+          "f1": 0.3761904761904762,
+          "false_negative_rate": 0.7606060606060606,
+          "false_positive_rate": 0.000673331973066721,
+          "fn": 753,
+          "fp": 33,
+          "precision": 0.8777777777777778,
+          "recall": 0.23939393939393938,
+          "tn": 48977,
+          "tp": 237
+        },
+        "claim_sha256": "e951a3ed6a64a8f1798516dd7306004338bcb2a87c43825a710243fd3ca8cded",
+        "negative_control_count": 132,
+        "negative_control_false_positives": 0,
+        "per_scenario_episode_counts": {
+          "ceiling_overrun": {
+            "any_flag": 33,
+            "matching_reason": 33,
+            "total": 33
+          },
+          "contradictory_money": {
+            "any_flag": 33,
+            "matching_reason": 33,
+            "total": 33
+          },
+          "duplicate_claim": {
+            "any_flag": 33,
+            "matching_reason": 33,
+            "total": 33
+          },
+          "family_frequency": {
+            "any_flag": 0,
+            "matching_reason": 0,
+            "total": 33
+          },
+          "individual_frequency": {
+            "any_flag": 0,
+            "matching_reason": 0,
+            "total": 33
+          },
+          "inflated_invoice": {
+            "any_flag": 33,
+            "matching_reason": 33,
+            "total": 33
+          },
+          "insurer_processing_outlier": {
+            "any_flag": 32,
+            "matching_reason": 32,
+            "total": 33
+          },
+          "legitimate_chronic": {
+            "any_flag": 0,
+            "matching_reason": 0,
+            "total": 33
+          },
+          "legitimate_high_cost": {
+            "any_flag": 0,
+            "matching_reason": 0,
+            "total": 33
+          },
+          "missing_document": {
+            "any_flag": 33,
+            "matching_reason": 33,
+            "total": 33
+          },
+          "provider_processing_outlier": {
+            "any_flag": 33,
+            "matching_reason": 33,
+            "total": 33
+          },
+          "provider_switching": {
+            "any_flag": 0,
+            "matching_reason": 0,
+            "total": 33
+          },
+          "relationship_concentration": {
+            "any_flag": 0,
+            "matching_reason": 0,
+            "total": 33
+          },
+          "repeated_dispensing": {
+            "any_flag": 0,
+            "matching_reason": 0,
+            "total": 33
+          },
+          "repeated_test": {
+            "any_flag": 0,
+            "matching_reason": 0,
+            "total": 33
+          },
+          "service_fragmentation": {
+            "any_flag": 0,
+            "matching_reason": 0,
+            "total": 33
+          },
+          "tariff_conflict": {
+            "any_flag": 0,
+            "matching_reason": 0,
+            "total": 33
+          },
+          "unit_price_shift": {
+            "any_flag": 7,
+            "matching_reason": 0,
+            "total": 33
+          }
+        },
+        "reason_pairs": {
+          "correct": 230,
+          "expected": 990,
+          "precision": 0.8518518518518519,
+          "predicted": 270,
+          "recall": 0.23232323232323232
+        },
+        "split": "holdout"
+      },
+      "g8_review_detectors": {
+        "network": {
+          "performance": {
+            "cpu_s": 0.9348,
+            "elapsed_s": 0.9365,
+            "peak_rss_kib_linux": 101940
+          },
+          "scope": "advisory only",
+          "validation": {
+            "claim_count": 50000,
+            "claim_level": {
+              "f1": 0.9800598205383848,
+              "false_negative_rate": 0.007070707070707071,
+              "false_positive_rate": 0.000673331973066721,
+              "fn": 7,
+              "fp": 33,
+              "precision": 0.96751968503937,
+              "recall": 0.9929292929292929,
+              "tn": 48977,
+              "tp": 983
+            },
+            "claim_sha256": "e951a3ed6a64a8f1798516dd7306004338bcb2a87c43825a710243fd3ca8cded",
+            "negative_control_count": 132,
+            "negative_control_false_positives": 0,
+            "per_scenario_episode_counts": {
+              "ceiling_overrun": {
+                "any_flag": 33,
+                "matching_reason": 33,
+                "total": 33
+              },
+              "contradictory_money": {
+                "any_flag": 33,
+                "matching_reason": 33,
+                "total": 33
+              },
+              "duplicate_claim": {
+                "any_flag": 33,
+                "matching_reason": 33,
+                "total": 33
+              },
+              "family_frequency": {
+                "any_flag": 33,
+                "matching_reason": 33,
+                "total": 33
+              },
+              "individual_frequency": {
+                "any_flag": 33,
+                "matching_reason": 33,
+                "total": 33
+              },
+              "inflated_invoice": {
+                "any_flag": 33,
+                "matching_reason": 33,
+                "total": 33
+              },
+              "insurer_processing_outlier": {
+                "any_flag": 32,
+                "matching_reason": 32,
+                "total": 33
+              },
+              "legitimate_chronic": {
+                "any_flag": 0,
+                "matching_reason": 0,
+                "total": 33
+              },
+              "legitimate_high_cost": {
+                "any_flag": 0,
+                "matching_reason": 0,
+                "total": 33
+              },
+              "missing_document": {
+                "any_flag": 33,
+                "matching_reason": 33,
+                "total": 33
+              },
+              "provider_processing_outlier": {
+                "any_flag": 33,
+                "matching_reason": 33,
+                "total": 33
+              },
+              "provider_switching": {
+                "any_flag": 31,
+                "matching_reason": 31,
+                "total": 33
+              },
+              "relationship_concentration": {
+                "any_flag": 33,
+                "matching_reason": 33,
+                "total": 33
+              },
+              "repeated_dispensing": {
+                "any_flag": 33,
+                "matching_reason": 33,
+                "total": 33
+              },
+              "repeated_test": {
+                "any_flag": 33,
+                "matching_reason": 33,
+                "total": 33
+              },
+              "service_fragmentation": {
+                "any_flag": 33,
+                "matching_reason": 33,
+                "total": 33
+              },
+              "tariff_conflict": {
+                "any_flag": 33,
+                "matching_reason": 33,
+                "total": 33
+              },
+              "unit_price_shift": {
+                "any_flag": 33,
+                "matching_reason": 33,
+                "total": 33
+              }
+            },
+            "reason_pairs": {
+              "correct": 983,
+              "expected": 990,
+              "precision": 0.7838915470494418,
+              "predicted": 1254,
+              "recall": 0.9929292929292929
+            },
+            "split": "holdout"
+          }
+        },
+        "rules": {
+          "performance": {
+            "cpu_s": 1.2712,
+            "elapsed_s": 1.2712,
+            "peak_rss_kib_linux": 79700
+          },
+          "scope": "advisory only",
+          "validation": {
+            "claim_count": 50000,
+            "claim_level": {
+              "f1": 0.5301724137931034,
+              "false_negative_rate": 0.6272727272727273,
+              "false_positive_rate": 0.000673331973066721,
+              "fn": 621,
+              "fp": 33,
+              "precision": 0.917910447761194,
+              "recall": 0.37272727272727274,
+              "tn": 48977,
+              "tp": 369
+            },
+            "claim_sha256": "e951a3ed6a64a8f1798516dd7306004338bcb2a87c43825a710243fd3ca8cded",
+            "negative_control_count": 132,
+            "negative_control_false_positives": 0,
+            "per_scenario_episode_counts": {
+              "ceiling_overrun": {
+                "any_flag": 33,
+                "matching_reason": 33,
+                "total": 33
+              },
+              "contradictory_money": {
+                "any_flag": 33,
+                "matching_reason": 33,
+                "total": 33
+              },
+              "duplicate_claim": {
+                "any_flag": 33,
+                "matching_reason": 33,
+                "total": 33
+              },
+              "family_frequency": {
+                "any_flag": 0,
+                "matching_reason": 0,
+                "total": 33
+              },
+              "individual_frequency": {
+                "any_flag": 0,
+                "matching_reason": 0,
+                "total": 33
+              },
+              "inflated_invoice": {
+                "any_flag": 33,
+                "matching_reason": 33,
+                "total": 33
+              },
+              "insurer_processing_outlier": {
+                "any_flag": 32,
+                "matching_reason": 32,
+                "total": 33
+              },
+              "legitimate_chronic": {
+                "any_flag": 0,
+                "matching_reason": 0,
+                "total": 33
+              },
+              "legitimate_high_cost": {
+                "any_flag": 0,
+                "matching_reason": 0,
+                "total": 33
+              },
+              "missing_document": {
+                "any_flag": 33,
+                "matching_reason": 33,
+                "total": 33
+              },
+              "provider_processing_outlier": {
+                "any_flag": 33,
+                "matching_reason": 33,
+                "total": 33
+              },
+              "provider_switching": {
+                "any_flag": 0,
+                "matching_reason": 0,
+                "total": 33
+              },
+              "relationship_concentration": {
+                "any_flag": 0,
+                "matching_reason": 0,
+                "total": 33
+              },
+              "repeated_dispensing": {
+                "any_flag": 0,
+                "matching_reason": 0,
+                "total": 33
+              },
+              "repeated_test": {
+                "any_flag": 0,
+                "matching_reason": 0,
+                "total": 33
+              },
+              "service_fragmentation": {
+                "any_flag": 33,
+                "matching_reason": 33,
+                "total": 33
+              },
+              "tariff_conflict": {
+                "any_flag": 33,
+                "matching_reason": 33,
+                "total": 33
+              },
+              "unit_price_shift": {
+                "any_flag": 7,
+                "matching_reason": 0,
+                "total": 33
+              }
+            },
+            "reason_pairs": {
+              "correct": 362,
+              "expected": 990,
+              "precision": 0.832183908045977,
+              "predicted": 435,
+              "recall": 0.3656565656565657
+            },
+            "split": "holdout"
+          }
+        },
+        "temporal": {
+          "performance": {
+            "cpu_s": 1.0019,
+            "elapsed_s": 1.0022,
+            "peak_rss_kib_linux": 90876
+          },
+          "scope": "advisory only",
+          "validation": {
+            "claim_count": 50000,
+            "claim_level": {
+              "f1": 0.8683628318584071,
+              "false_negative_rate": 0.20707070707070707,
+              "false_positive_rate": 0.000673331973066721,
+              "fn": 205,
+              "fp": 33,
+              "precision": 0.9596577017114915,
+              "recall": 0.7929292929292929,
+              "tn": 48977,
+              "tp": 785
+            },
+            "claim_sha256": "e951a3ed6a64a8f1798516dd7306004338bcb2a87c43825a710243fd3ca8cded",
+            "negative_control_count": 132,
+            "negative_control_false_positives": 0,
+            "per_scenario_episode_counts": {
+              "ceiling_overrun": {
+                "any_flag": 33,
+                "matching_reason": 33,
+                "total": 33
+              },
+              "contradictory_money": {
+                "any_flag": 33,
+                "matching_reason": 33,
+                "total": 33
+              },
+              "duplicate_claim": {
+                "any_flag": 33,
+                "matching_reason": 33,
+                "total": 33
+              },
+              "family_frequency": {
+                "any_flag": 0,
+                "matching_reason": 0,
+                "total": 33
+              },
+              "individual_frequency": {
+                "any_flag": 33,
+                "matching_reason": 33,
+                "total": 33
+              },
+              "inflated_invoice": {
+                "any_flag": 33,
+                "matching_reason": 33,
+                "total": 33
+              },
+              "insurer_processing_outlier": {
+                "any_flag": 32,
+                "matching_reason": 32,
+                "total": 33
+              },
+              "legitimate_chronic": {
+                "any_flag": 0,
+                "matching_reason": 0,
+                "total": 33
+              },
+              "legitimate_high_cost": {
+                "any_flag": 0,
+                "matching_reason": 0,
+                "total": 33
+              },
+              "missing_document": {
+                "any_flag": 33,
+                "matching_reason": 33,
+                "total": 33
+              },
+              "provider_processing_outlier": {
+                "any_flag": 33,
+                "matching_reason": 33,
+                "total": 33
+              },
+              "provider_switching": {
+                "any_flag": 31,
+                "matching_reason": 31,
+                "total": 33
+              },
+              "relationship_concentration": {
+                "any_flag": 0,
+                "matching_reason": 0,
+                "total": 33
+              },
+              "repeated_dispensing": {
+                "any_flag": 33,
+                "matching_reason": 33,
+                "total": 33
+              },
+              "repeated_test": {
+                "any_flag": 33,
+                "matching_reason": 33,
+                "total": 33
+              },
+              "service_fragmentation": {
+                "any_flag": 33,
+                "matching_reason": 33,
+                "total": 33
+              },
+              "tariff_conflict": {
+                "any_flag": 33,
+                "matching_reason": 33,
+                "total": 33
+              },
+              "unit_price_shift": {
+                "any_flag": 33,
+                "matching_reason": 33,
+                "total": 33
+              }
+            },
+            "reason_pairs": {
+              "correct": 785,
+              "expected": 990,
+              "precision": 0.914918414918415,
+              "predicted": 858,
+              "recall": 0.7929292929292929
+            },
+            "split": "holdout"
+          }
+        }
+      },
+      "generator": {
+        "cpu_s": 2.0695,
+        "elapsed_s": 2.0697,
+        "observation_bytes": 43688514,
+        "peak_rss_kib_linux": 74368
+      }
+    }
+  },
+  "scope": "synthetic holdout, not production"
+}

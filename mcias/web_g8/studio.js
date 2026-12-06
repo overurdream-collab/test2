@@ -404,6 +404,38 @@
     amount:["المبلغ","Amount"],savings:["توفير افتراضي","Hypothetical savings"],
     uncertainty:["عدم اليقين","Uncertainty"],assumptions:["الافتراضات","Assumptions"],
     result:["النتيجة","Result"],answer:["الإجابة","Answer"],
+    engine:["نسخة المحرك","Engine version"],money_basis:["أساس القيم","Amount basis"],
+    financial_writeback:["تعديل السجلات المالية","Financial write-back"],
+    institutional_acceptance:["اعتماد مؤسسي","Institutional acceptance"],
+    privacy_basis:["ضابط عرض المجموعات","Group disclosure control"],
+    privacy_suppressed:["محجوب","Suppressed"],definitions:["تعريف المؤشرات","Metric definitions"],
+    actual_disbursements:["مدفوعات فعلية","Actual disbursements"],
+    actual_recoveries:["استردادات فعلية","Actual recoveries"],
+    potential_recoveries:["استردادات محتملة","Potential recoveries"],
+    confirmed_violation_amount:["قيمة المخالفات المؤكدة","Confirmed violation amount"],
+    cards:["بطاقات التقييم الوصفية","Descriptive scorecards"],
+    suppressed_group_count:["عدد المجموعات المحجوبة","Suppressed group count"],
+    mean_approved_payable:["متوسط المستحق المعتمد","Average approved payable"],
+    hold_rate_share:["حصة المطالبات المعلقة","Share of held claims"],
+    affected_claim_count:["عدد المطالبات المتأثرة","Affected claims"],
+    distinct_affected_beneficiaries:["عدد المستفيدين المتأثرين","Affected beneficiaries"],
+    care_access:["الوصول للرعاية","Access to care"],risks:["المخاطر","Risks"],
+    alternatives:["البدائل","Alternatives"],
+    change:["فرق الفترتين","Change between periods"],effects:["عوامل الفرق","Drivers of change"],
+    approved_claim_volume:["حجم المطالبات المعتمدة","Approved claim volume"],
+    service_mix:["مزيج الخدمات","Service mix"],
+    effective_payable_per_claim:["المستحق الفعلي لكل مطالبة","Effective payable per claim"],
+    unmatched_service_spend:["خدمات غير قابلة للمقارنة","Non-comparable services"],
+    enrollment:["تغير أعداد الملتحقين","Enrolment change"],
+    limitations:["حدود النتيجة","Limitations"],
+    numeric_answer:["الإجابة الرقمية","Numerical answer"],
+    local_model_invoked:["تشغيل نموذج محلي","Local model invoked"],
+    claim_id:["معرّف المطالبة","Claim ID"],
+    scenario:["السيناريو","Scenario"], mode:["النمط","Mode"],
+    model:["النموذج الإحصائي","Statistical model"],next_month:["الشهر القادم","Next month"],
+    next_month_estimate:["القيمة المتوقعة للشهر القادم","Next month's estimate"],
+    next_month_interval:["نطاق تجريبي للشهر القادم","Empirical range, next month"],
+    annual:["توقع 12 شهراً","12-month forecast"],holdout:["الاختبار الزمني المحجوب","Temporal holdout"],
     hypothetical_difference:["فرق افتراضي","Hypothetical difference"],
     baseline_payable:["المستحق الأساسي","Baseline payable"],hypothetical_payable:["المستحق بعد الافتراض","Hypothetical payable"]
   };
@@ -412,12 +444,22 @@
     const match=execLabels[key];
     return match?tr(...match):String(key).replaceAll("_"," ");
   }
+  const execValues={
+    frozen_g7:["تقارير G7 المجمدة","Frozen G7 reports"],
+    claim_count_floor_not_person_anonymity:["حد لعدد المطالبات، وليس ضمان إخفاء هوية الأشخاص","Claim-count floor, not person anonymity"],
+    all_frozen_claims_including_held:["جميع المطالبات في التقارير بما فيها المعلقة","All frozen claims, including holds"],
+    eligible_approved_g7_amount_not_disbursement:["مستحق G7 المعتمد وليس مبلغاً مدفوعاً","G7 approved amount, not disbursement"],
+    g7_approved_ledger_not_recovery_or_confirmed_violation:["خصم مثبت في G7، لا يعني استرداداً أو مخالفة مؤكدة","G7 deduction; not a recovery or confirmed violation"],
+    insufficient_evidence:["الأدلة غير كافية","Insufficient evidence"],
+    not_evaluated:["لم يُقيَّم","Not evaluated"],
+    service_payable_reduction_proxy:["تخفيض افتراضي لمستحقات خدمات محددة","Hypothetical reduction for selected services"]
+  };
   function execVal(value){
     if(value===null)return tr("غير متاح / محجوب","Unavailable / withheld");
     if(value===true)return tr("نعم","Yes");
     if(value===false)return tr("لا","No");
     if(value==="review_only")return tr("للمراجعة فقط","Review only");
-    return fmt(value);
+    return typeof value==="string"&&Object.hasOwn(execValues,value)?tr(...execValues[value]):fmt(value);
   }
   function updateExecutiveLanguage() {
     const last=byId("execOperation").value||"spend";
@@ -474,7 +516,9 @@
         "A hypothetical adjustment of approved payable, not a contract repricing or coverage decision.");
     }else if(operation==="forecast"){
       execField(host,"forecastFrom",["أول شهر تاريخي","First historical month"],"month");
-      execField(host,"forecastTo",["آخر شهر تاريخي","Last historical month"],"month");
+      execField(host,"forecastTo",["آخر شهر تاريخي مغلق","Last closed historical month"],"month");
+      execField(host,"budgetCurrency",["عملة الميزانية الافتراضية (اختياري)","Hypothetical budget currency (optional)"],"text",{maxLength:3,required:false});
+      execField(host,"budget",["ميزانية شهرية افتراضية (اختياري)","Hypothetical monthly budget (optional)"],"text",{maxLength:22,required:false});
       hint.textContent=tr("يتطلب تاريخاً شهرياً متصلاً. نقص البيانات لا يُملأ بالصفر.",
         "Requires a consecutive monthly history. Missing data are not treated as zero.");
     }else if(operation==="query"){
@@ -484,7 +528,16 @@
       execField(host,"to",["آخر شهر (اختياري)","Last month (optional)"],"month",{required:false});
       execField(host,"currency",["العملة (اختياري)","Currency (optional)"],"text",{maxLength:3,required:false});
     }else if(operation==="ask"){
-      execField(host,"question",["سؤال الإدارة","Executive question"],"text",{maxLength:240});
+      execField(host,"question",["سؤال الإدارة","Executive question"],"text",{maxLength:160});
+      const suggestions=el("datalist");
+      suggestions.id="execQuestionExamples";
+      byId("exec_question").setAttribute("list",suggestions.id);
+      for(const question of tr(
+        ["أين تذهب الأموال؟","كيف تغير الإنفاق؟","ما المزودون الأعلى إنفاقاً؟"],
+        ["Where does spending go?","How has spending changed?","Which providers account for spending?"])){
+        const option=el("option");option.value=question;suggestions.append(option);
+      }
+      host.append(suggestions);
       hint.textContent=tr("مساعد مقيد بنتائج موثقة؛ إذا لا يوجد سند، لا يقدّم جواباً.",
         "The assistant is limited to evidenced results and abstains if unsupported.");
     }
@@ -495,7 +548,16 @@
     switch(operation){
       case "drivers":return {baseline_months:executiveList("exec_baseline"),current_months:executiveList("exec_current")};
       case "scenario":return {services:executiveList("exec_services"),reduction_bps:Math.round(Number(get("reduction"))*100)};
-      case "forecast":return {from_month:get("forecastFrom"),to_month:get("forecastTo")};
+      case "forecast":{
+        const params={from_month:get("forecastFrom"),to_month:get("forecastTo")};
+        const currency=get("budgetCurrency").toUpperCase(), budget=get("budget");
+        if(currency||budget){
+          if(!/^[A-Z]{3}$/.test(currency)||!/^\d{1,15}(?:\.\d{1,6})?$/.test(budget))
+            throw new Error(tr("أدخل رمز عملة صحيح ومبلغ ميزانية عشري.","Use a valid currency code and decimal budget amount."));
+          params.budget_by_currency={[currency]:budget};
+        }
+        return params;
+      }
       case "query":{
         const params={dimension:get("dimension"),filters:{}};
         if(get("from"))params.from_month=get("from");
@@ -507,8 +569,8 @@
       default:return {};
     }
   }
-  function execNode(data,depth=0){
-    if(data===null||typeof data!=="object")return el("span",execVal(data));
+  function execNode(data,depth=0,translateLabels=false){
+    if(data===null||typeof data!=="object")return el("span",translateLabels&&typeof data==="string"?execName(data):execVal(data));
     if(depth>8)return el("span",tr("محتوى أعمق غير معروض","Further nested content not displayed"));
     if(Array.isArray(data)){
       if(!data.length)return el("p",tr("لا نتائج ضمن البيانات المتاحة.","No results in the available data."),"g8-note");
@@ -519,12 +581,12 @@
         return table(fields.map(execName),data.map(item=>fields.map(key=>execVal(item[key]??null))));
       }
       const list=el("ol");
-      for(const item of data){const child=el("li");child.append(execNode(item,depth+1));list.append(child);}
+      for(const item of data){const child=el("li");child.append(execNode(item,depth+1,translateLabels));list.append(child);}
       return list;
     }
     const dl=el("dl");
     for(const [key,item] of Object.entries(data)){
-      const dd=el("dd");dd.append(execNode(item,depth+1));
+      const dd=el("dd");dd.append(execNode(item,depth+1,key==="unavailable"));
       dl.append(el("dt",execName(key)),dd);
     }
     return dl;
@@ -548,8 +610,14 @@
     const card=el("div",null,"panel g8-executive-results");
     card.append(el("h3",tr(...operations[result.operation])));
     card.append(el("p",tr("للمراجعة فقط • المبالغ حسب العملة","Review only • amounts remain currency-separated"),"g8-note"));
-    if(result.operation==="spend")card.append(execMetrics(result.output));
-    card.append(execNode(result.output));
+    if(result.operation==="spend"){
+      card.append(execMetrics(result.output));
+      const metricsMeta=el("details");
+      metricsMeta.append(el("summary",tr("التعريفات والبيانات غير المتاحة","Definitions and unavailable data")),execNode(result.output));
+      card.append(metricsMeta);
+    }else{
+      card.append(execNode(result.output));
+    }
     const proof=el("details"), summary=el("summary",tr("المصادر والأدلة","Sources and evidence"));
     proof.append(summary,el("p","SHA-256 "+result.fingerprint,"g8-source-fingerprint"));
     for(const source of result.sources){

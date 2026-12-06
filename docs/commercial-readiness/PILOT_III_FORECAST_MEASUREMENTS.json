@@ -1,0 +1,124 @@
+{
+  "synthetic_only": true,
+  "approved_amount_basis": "synthetic observed minor units, not verified G7",
+  "claims": 100000,
+  "valid_unique_approved_rows": 95954,
+  "elapsed_s": 2.4521,
+  "cpu_s": 2.4517,
+  "max_rss_kib": 135512,
+  "assessment": {
+    "mode": "review_only",
+    "financial_basis": "G7 approved payable, not verified transfers or insurer profit",
+    "automatic_decision": false,
+    "financial_writeback": false,
+    "by_currency": [
+      {
+        "currency": "USD",
+        "status": "descriptive_forecast",
+        "model": "recent_mean_3",
+        "holdout": {
+          "last_month": {
+            "mae": "5696.6666666666666666666666666666666667",
+            "rmse": "5987.1387712885582210253566895105251322",
+            "months": 6
+          },
+          "recent_mean_3": {
+            "mae": "4732.5555555555555555555555555555555555",
+            "rmse": "5929.2921474970661433933300520385415764",
+            "months": 6
+          },
+          "seasonal_naive": {
+            "mae": "8151.8333333333333333333333333333333333",
+            "rmse": "8847.4778421122178398248015540546703213",
+            "months": 6
+          }
+        },
+        "calibration_first_month": "2025-01",
+        "holdout_first_month": "2025-07",
+        "next_month": "2026-01",
+        "next_month_estimate": "51063.666666666666666666666666666666667",
+        "next_month_interval": [
+          "35685.666666666666666666666666666666667",
+          "66441.666666666666666666666666666666667"
+        ],
+        "monthly_budget": null,
+        "annual": {
+          "status": "descriptive_forecast",
+          "horizon_first_month": "2026-01",
+          "horizon_last_month": "2026-12",
+          "method": "last_complete_12_months_repeat",
+          "next_12_month_estimate": "638096",
+          "interval": null,
+          "interval_limit": "one_annual_holdout_cannot_calibrate_uncertainty",
+          "holdout": {
+            "first_month": "2025-01",
+            "last_month": "2025-12",
+            "rolling_12_month_abs_error": "109634",
+            "annualized_last_month_abs_error": "168448",
+            "assessed_annual_windows": 1
+          }
+        },
+        "budget_advisory": "not_supplied",
+        "holdout_interval_coverage_count": 6,
+        "interval_method": "max_absolute_error_on_six_prior_calibration_months_not_guaranteed",
+        "holdout_horizon": "rolling_one_month_actuals_available_after_close"
+      },
+      {
+        "currency": "YER",
+        "status": "descriptive_forecast",
+        "model": "last_month",
+        "holdout": {
+          "last_month": {
+            "mae": "1452735.6666666666666666666666666666667",
+            "rmse": "1780840.2065837724490909610171435209221",
+            "months": 6
+          },
+          "recent_mean_3": {
+            "mae": "1748501.1111111111111111111111111111112",
+            "rmse": "1932837.2533984660152778912629418585748",
+            "months": 6
+          },
+          "seasonal_naive": {
+            "mae": "5001442.3333333333333333333333333333333",
+            "rmse": "5124398.8471901104873440768823058720547",
+            "months": 6
+          }
+        },
+        "calibration_first_month": "2025-01",
+        "holdout_first_month": "2025-07",
+        "next_month": "2026-01",
+        "next_month_estimate": "29059229",
+        "next_month_interval": [
+          "23539861",
+          "34578597"
+        ],
+        "monthly_budget": null,
+        "annual": {
+          "status": "descriptive_forecast",
+          "horizon_first_month": "2026-01",
+          "horizon_last_month": "2026-12",
+          "method": "last_complete_12_months_repeat",
+          "next_12_month_estimate": "319996328",
+          "interval": null,
+          "interval_limit": "one_annual_holdout_cannot_calibrate_uncertainty",
+          "holdout": {
+            "first_month": "2025-01",
+            "last_month": "2025-12",
+            "rolling_12_month_abs_error": "61509800",
+            "annualized_last_month_abs_error": "23172524",
+            "assessed_annual_windows": 1
+          }
+        },
+        "budget_advisory": "not_supplied",
+        "holdout_interval_coverage_count": 6,
+        "interval_method": "max_absolute_error_on_six_prior_calibration_months_not_guaranteed",
+        "holdout_horizon": "rolling_one_month_actuals_available_after_close"
+      }
+    ],
+    "status": "available",
+    "assumptions": [
+      "closed_months_asserted_by_caller",
+      "observations_track_service_month_not_cash_payment_month"
+    ]
+  }
+}

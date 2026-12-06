@@ -19,6 +19,7 @@ from mcias.audit_service import fingerprint_policy, run_audit
 from mcias.claim_batches import attach, resume, stage
 from mcias.governance_g6 import append_event, open_case
 from mcias.intelligence_service_g8 import create_run, verify_run
+from mcias.intelligence_executive_gateway_g8 import execute as run_executive
 from mcias.models import Base, Organization, SessionToken, SourceFile, User
 from mcias.models_claims import ClaimEntry
 from mcias.models_ingestion import ExtractedSourceRecord, IngestionDocument, IngestionJob
@@ -175,6 +176,18 @@ def test_approved_g5_g6_flows_into_frozen_g7_and_review_only_g8(monkeypatch, ext
             assert Decimal(analysis.result["output"]["groups"][0]["payable"]) == Decimal("320.00")
             output = json.dumps(analysis.result)
             assert "SYN-NOT-IN-G8" not in output and "SYN-ROW-" not in output
+            # The new read-only decision path uses the same G7 authority.
+            # Neither a normal approval hold nor a signed precision hold can
+            # enter the hypothetical base, and no historical record changes.
+            executive = run_executive(db, proposer, "scenario", [report.id],
+                {"services": ["SYN-S"], "reduction_bps": 1000})
+            proof = executive["output"]["by_currency"][0]
+            assert executive["sources"][0]["fingerprint"] == report.fingerprint
+            assert proof["approved_claim_count"] == proof["affected_claim_count"] == 5
+            assert Decimal(proof["baseline_payable"]) == Decimal("320.00")
+            assert Decimal(proof["hypothetical_difference"]) == Decimal("32.00")
+            assert executive["financial_writeback"] is False
+            assert "SYN-NOT-IN-G8" not in json.dumps(executive)
             assert create_snapshot(db, proposer, batch.id).id == report.id
     finally:
         engine.dispose()

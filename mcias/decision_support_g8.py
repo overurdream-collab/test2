@@ -6,6 +6,7 @@ database, raw claim IDs, arbitrary SQL, model execution, or write-back here.
 from collections import defaultdict
 from decimal import Decimal, localcontext
 import re
+import unicodedata
 
 from mcias.intelligence_g8 import IntelligenceBlocked, as_string, dec
 
@@ -277,7 +278,8 @@ def answer_question(rows, parameters):
     question = p["question"]
     if type(question) is not str or len(question) > 160:
         raise IntelligenceBlocked("unsupported question length")
-    dimension = _ASK.get(question.strip())
+    normalized = unicodedata.normalize("NFC", " ".join(question.split())).casefold()
+    dimension = _ASK.get(normalized)
     if dimension is None:
         return _common({"status": "insufficient_evidence", "numeric_answer": None,
                         "local_model_invoked": False})

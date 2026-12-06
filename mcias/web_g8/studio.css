@@ -73,3 +73,6 @@
 .g8-exec-metrics{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,12rem),1fr));gap:1rem;margin-block:1rem}
 .g8-exec-card{border:1px solid #d6e1ee;border-radius:.8rem;padding:1rem;background:#f7faff}
 .g8-exec-card strong{display:block;margin-block-start:.3rem;font-variant-numeric:tabular-nums}
+.g8-executive-field select,.g8-executive-parameters select{padding-block:4px;line-height:1.35}
+.g8-executive-results details{margin-block-start:1rem;padding:.65rem;border:1px solid #d6e1ee;border-radius:.55rem}
+.g8-executive-results details summary{cursor:pointer;font-weight:600}
