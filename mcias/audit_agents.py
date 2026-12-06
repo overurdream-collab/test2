@@ -6,7 +6,7 @@ from mcias.reference import ReferenceConflict, active_contract
 
 AGENTS=("eligibility","contract","tariff","exclusion","caps","cost_sharing","duplicates","evidence")
 
-def inspect_claim(db,claim:ClaimEntry,policy,*,expected_tariff=None):
+def inspect_claim(db,claim:ClaimEntry,policy,*,expected_tariff=None,expected_currency=None):
     findings=[]
     def add(agent,status,reason,reference=None):
         findings.append({"agent":agent,"status":status,"reason":reason,"reference":reference})
@@ -32,6 +32,8 @@ def inspect_claim(db,claim:ClaimEntry,policy,*,expected_tariff=None):
         tariff_reason="tariff missing"
     elif tariff.currency!=claim.currency:
         tariff_reason="tariff currency mismatch"
+    elif expected_currency is not None and claim.currency!=expected_currency:
+        tariff_reason="claim currency differs from authorized financial policy"
     elif expected_tariff is not None and tariff.amount!=expected_tariff:
         tariff_reason="financial policy tariff differs from approved G3 tariff"
     else:

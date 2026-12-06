@@ -1,23 +1,15 @@
 """G5 orchestration; policy is supplied by authorized configuration, never inferred."""
-from dataclasses import asdict
 from decimal import Decimal
-from hashlib import sha256
-import json
 from sqlalchemy import select
 from mcias.audit_engine import AuditPolicy,PolicyBlocked,evaluate
 from mcias.audit_authorization import VerifiedPolicyAuthorization, verify_registered_policy
 from mcias.audit_policy_registry import resolve_grant
+from mcias.audit_policy_replay import REPLAY_KEY, fingerprint_policy, make_policy_witness
 from mcias.audit_agents import inspect_claim
 from mcias.palermo2 import verify
 from mcias.models_claims import ClaimEntry
 from mcias.models_audit import AuditSnapshot
 from mcias.models import AuditLog
-
-def fingerprint_policy(policy):
-    policy.validate()
-    d={key:(str(value) if isinstance(value,Decimal) else list(value) if isinstance(value,tuple) else value)
-       for key,value in asdict(policy).items()}
-    return sha256(json.dumps(d,sort_keys=True,separators=(",",":")).encode()).hexdigest()
 
 def run_audit(db,actor,claim_id,policy:AuditPolicy,*,verified_authorization=None):
     # The caller must supply a verified, tenant-bound authorization from a
@@ -56,7 +48,8 @@ def run_audit(db,actor,claim_id,policy:AuditPolicy,*,verified_authorization=None
         AuditSnapshot.policy_fingerprint==fp))
     if existing:
         return existing
-    checks=inspect_claim(db,claim,policy,expected_tariff=policy.tariff)
+    checks=inspect_claim(db,claim,policy,expected_tariff=policy.tariff,
+        expected_currency=policy.currency)
     blocked=checks["review_required"] or checks["tariff"] is None or checks["contract"] is None
     if blocked:
         calculation={"status":"held","reason":"unresolved_reference_or_evidence",
@@ -69,6 +62,7 @@ def run_audit(db,actor,claim_id,policy:AuditPolicy,*,verified_authorization=None
             beneficiary_enrollment_id=checks["enrollment"].id)
     verification=verify(claim,checks["findings"],calculation,policy=policy)
     if verification["status"] == "verified":
+        verification[REPLAY_KEY] = make_policy_witness(policy)
         raw = Decimal(str(claim.claimed_amount))
         used = Decimal(calculation["claimed"])
         if raw != used:

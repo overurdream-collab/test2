@@ -7,6 +7,7 @@ from decimal import Decimal, DecimalException, InvalidOperation, ROUND_HALF_EVEN
 from hashlib import sha256
 import json
 from sqlalchemy import select
+from mcias.audit_policy_replay import REPLAY_KEY, policy_from_witness
 from mcias.models import AuditLog
 from mcias.models_claims import ClaimBatch, ClaimEntry
 from mcias.models_audit import AuditSnapshot
@@ -39,7 +40,7 @@ def _same_org(obj, org):
     if obj.organization_id != org:
         raise ReportBlocked("cross-organization evidence mismatch")
 
-def _precision_review(claimed, snapshot, calculation, independent):
+def _precision_review(claimed, snapshot, calculation, independent, policy=None):
     """Only label an attested mismatch; never make it payable in G7."""
     verified = snapshot.verification
     if (not isinstance(verified, dict) or not isinstance(calculation, dict)
@@ -57,6 +58,8 @@ def _precision_review(claimed, snapshot, calculation, independent):
             or type(basis.get("precision")) is not int or basis["precision"] not in (0, 2, 4)
             or not isinstance(basis.get("rounding"), str)):
         return None
+    if policy is not None and (basis["precision"], basis["rounding"]) != (policy.precision, policy.rounding):
+        return None
     mode = {"HALF_UP": ROUND_HALF_UP, "HALF_EVEN": ROUND_HALF_EVEN}.get(basis["rounding"])
     if mode is None:
         return None
@@ -70,6 +73,20 @@ def _precision_review(claimed, snapshot, calculation, independent):
         return None
     return {"source_claimed": number(raw), "policy_claimed": number(reconciled),
             "precision": basis["precision"], "rounding": basis["rounding"]}
+
+
+def _replay_signed_policy(claim, snapshot, findings, calculation, stored):
+    """Recompute the exact approved policy when a G5 replay witness exists."""
+    policy = policy_from_witness(stored[REPLAY_KEY], snapshot.policy_fingerprint)
+    if (policy is None or policy.policy_id != snapshot.policy_id
+            or stored.get("status") != "verified" or stored.get("issues") != []
+            or stored.get("claim_id") != claim.id
+            or not isinstance(calculation, dict)
+            or not calculation.get("fingerprint")
+            or stored.get("calculation_fingerprint") != calculation["fingerprint"]):
+        return None
+    independent = verify_palermo2(claim, findings, calculation, policy=policy)
+    return policy if independent["status"] == "verified" else None
 
 
 def freeze_batch(batch, claims, snapshots, cases, events):
@@ -120,9 +137,13 @@ def freeze_batch(batch, claims, snapshots, cases, events):
             calc = snapshot.calculation
             findings = snapshot.findings.get("agents", []) if isinstance(snapshot.findings, dict) else []
             independent = verify_palermo2(claim, findings, calc)
+            stored = snapshot.verification if isinstance(snapshot.verification, dict) else {}
+            replay = _replay_signed_policy(claim, snapshot, findings, calc, stored) if REPLAY_KEY in stored else None
+            replay_passes = REPLAY_KEY not in stored or replay is not None
             if (isinstance(calc, dict) and calc.get("status") == "calculated"
                 and independent["status"] == "verified"
-                and snapshot.verification.get("status") == "verified"
+                and stored.get("status") == "verified"
+                and replay_passes
                 and calc.get("currency") == claim.currency
                 and calc.get("source_id") == claim.extracted_record_id):
                 calc_claimed = amount(calc.get("claimed"))
@@ -140,7 +161,8 @@ def freeze_batch(batch, claims, snapshots, cases, events):
                 else:
                     reason = "financial_reconciliation_hold"
             else:
-                precision_review = _precision_review(claimed, snapshot, calc, independent)
+                precision_review = (_precision_review(claimed, snapshot, calc, independent, replay)
+                                    if replay_passes else None)
                 reason = ("policy_rounding_review_required" if precision_review is not None
                           else "unverified_calculation_hold")
         if latest and latest.kind == "object":
