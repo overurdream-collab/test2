@@ -81,14 +81,17 @@ def main():
     proposals={x["case_id"]:x for x in get_jsonl(args.proposals)} if args.proposals else {}
     rules={x["case_id"]:x for x in get_jsonl(args.rules)} if args.rules else {}
     rows=[];errors=[];calls=0;start=time.monotonic()
-    for case in get_jsonl(args.cases):
+    for index, case in enumerate(get_jsonl(args.cases)):
         key=case["case_id"]
         if args.mode=="F":
             rows.append(hybrid(rules[key],proposals[key],case))
             continue
         groups=[("all",CODES)] if args.mode=="B" else ROLES
         if args.mode=="D":
-            groups=[("independent",tuple(f["code"] for f in proposals[key]["findings"]))]
+            proposed_codes=tuple(f["code"] for f in proposals[key]["findings"])
+            # The first two empty proposals are controls: exercise the real
+            # reviewer but do not admit any new finding through this route.
+            groups=[("independent", proposed_codes or (CODES if index < 2 else ()))]
         findings=[]
         for role,codes in groups:
             if not codes:

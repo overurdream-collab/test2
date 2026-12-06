@@ -123,6 +123,8 @@ def binary_generate(binary, weights, family, prompt, schema):
     safe = prompt.replace("<", r"\u003c").replace(">", r"\u003e")
     if family == "qwen":
         framed = "<|im_start|>user\n" + safe + "<|im_end|>\n<|im_start|>assistant\n<think>\n\n</think>\n\n"
+    elif family == "ministral":
+        framed = "[INST]" + safe + "[/INST]"
     else:
         framed = "<start_of_turn>user\n" + safe + "\n<end_of_turn>\n<start_of_turn>model\n"
     proc = subprocess.run([
@@ -187,7 +189,7 @@ def main():
     r.add_argument("--port",type=int,default=18761,choices=[18761])
     b=sp.add_parser("run-binary");b.add_argument("inference",type=Path);b.add_argument("output",type=Path)
     b.add_argument("--binary",type=Path,required=True);b.add_argument("--weights",type=Path,required=True)
-    b.add_argument("--family",choices=["qwen","gemma"],required=True)
+    b.add_argument("--family",choices=["qwen","gemma","ministral"],required=True)
     s=sp.add_parser("score");s.add_argument("truth",type=Path);s.add_argument("predictions",type=Path)
     a=p.parse_args()
     if a.cmd=="generate": generate(a.directory)
