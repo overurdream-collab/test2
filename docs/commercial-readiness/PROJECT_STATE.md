@@ -53,3 +53,8 @@ Status: synthetic engineering pilot, not institutional acceptance or production 
 - Restored a hash-locked 71-wheel Paddle comparison kit without a network on provisioned Linux. [Local-model operator guide](PILOT_II_LOCAL_MODELS_AR.md) records assets, licenses, no-network procedure and hardware estimates; `scripts/check_pilot_ii_host.sh` verifies required host tooling. Does not install a fresh OS or certify an institutional host.
 - Original 300-case artifacts were not available to reproduce the exact gate; PR #32 is still not accepted. The 12 synthetic pairs do not replace this gate.
 - Prior Pilot II checkpoint `b71634cb5a4431783d1a61417b68f4a0a43e629b` [isolated CI](https://github.com/overurdream-collab/test2/actions/runs/47694855358): 428 passed, 1 skip because weights are not supplied to CI. Separate real G5-advisory offline runs passed with Qwen and Gemma. Full lab ablations remain in active measurement.
+
+### Pilot II third-model checkpoint
+
+- Actual Ministral 3B CPU inference through the same G5 advice bridge also returned one valid tariff-conflict signal without affecting the held snapshot. On the same 12 bilingual smoke cases, Ministral found 8/8 reference issues, no extras, and had median cold-start latency 15.84 s and maximum process RSS 3.79 GiB. Qwen found 0/8; Gemma found 2/8 and asserted 11 extra findings. All three had 12/12 JSON responses. These are preliminary, not acceptance of a model.
+- Exact OCR/host checkpoint `9b74abd9f3c15ff729b3d86224327f890e01e9e3` [isolated CI](https://github.com/overurdream-collab/test2/actions/runs/47695453699): 437 passed with real PostgreSQL and MDIA; one real-model test skipped in CI due absent pinned GGUF, tested separately for all three.

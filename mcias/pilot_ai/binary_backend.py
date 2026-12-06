@@ -25,7 +25,7 @@ class BinaryAdvisoryConfig:
         if (not all(isinstance(p, Path) and p.is_absolute() for p in (self.executable, self.weights))
                 or not all(isinstance(d, str) and _SHA.fullmatch(d)
                            for d in (self.executable_sha256, self.weights_sha256))
-                or self.family not in ("qwen", "gemma") or type(self.enabled) is not bool
+                or self.family not in ("qwen", "gemma", "ministral") or type(self.enabled) is not bool
                 or type(self.timeout_seconds) is not int or not 1 <= self.timeout_seconds <= 180):
             raise ValueError("invalid offline advisory configuration")
 
@@ -49,6 +49,8 @@ def _frame(text, family):
     text = text.replace("<", r"\u003c").replace(">", r"\u003e")
     if family == "qwen":
         return "<|im_start|>user\n" + text + "<|im_end|>\n<|im_start|>assistant\n<think>\n\n</think>\n\n"
+    if family == "ministral":
+        return "[INST]" + text + "[/INST]"
     return "<start_of_turn>user\n" + text + "\n<end_of_turn>\n<start_of_turn>model\n"
 
 

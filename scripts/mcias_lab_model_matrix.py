@@ -68,7 +68,7 @@ def main():
     parser.add_argument("--metadata",type=Path,required=True)
     parser.add_argument("--binary",type=Path)
     parser.add_argument("--weights",type=Path)
-    parser.add_argument("--model-family",choices=("qwen","gemma"))
+    parser.add_argument("--model-family",choices=("qwen","gemma","ministral"))
     parser.add_argument("--proposals",type=Path)
     parser.add_argument("--rules",type=Path)
     args=parser.parse_args()
