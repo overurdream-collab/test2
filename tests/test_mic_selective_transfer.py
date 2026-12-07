@@ -133,7 +133,9 @@ assert not logger.disabled
 command.upgrade(Config("alembic.ini", output_buffer=__import__("io").StringIO()), "head", sql=True)
 assert not logger.disabled
 """
+    # This SQL-only check must not inherit the workspace server's live CI target.
+    env = {k: v for k, v in os.environ.items() if not k.upper().startswith("MCIAS_")}
+    env.update(MCIAS_ENVIRONMENT="development", MCIAS_TEST_DATABASE_URL="postgresql+psycopg://a@localhost/no_connection")
     result = subprocess.run([sys.executable, "-c", command], cwd=Path(__file__).resolve().parents[1],
-        env={**os.environ, "MCIAS_TEST_DATABASE_URL": "postgresql+psycopg://a@localhost/no_connection"},
-        capture_output=True, text=True, timeout=30, check=False)
+        env=env, capture_output=True, text=True, timeout=30, check=False)
     assert result.returncode == 0, result.stderr
