@@ -70,6 +70,7 @@ fi
 pg pg_ctl -D "$db" -l "$state/postgres.log" -w \
     -o "-c listen_addresses='' -c unix_socket_directories=$socket_dir -c unix_socket_permissions=0700 -c shared_buffers=64MB -c work_mem=4MB -c max_connections=20" start 9>&- >/dev/null
 started=1
+[[ $(pg psql -X -h "$socket_dir" -U "$db_user" -d postgres -Atc     "SELECT count(*) FROM pg_available_extensions WHERE name='btree_gist'") == 1 ]]     || die 'Stage the PostgreSQL 16 btree_gist extension from verified system media before isolation.'
 db_name=mcias_windows_synthetic_e2e
 if [[ $(pg psql -X -h "$socket_dir" -U "$db_user" -d postgres -Atc "SELECT 1 FROM pg_database WHERE datname='$db_name'") != 1 ]]; then
     pg createdb -h "$socket_dir" -U "$db_user" "$db_name"
