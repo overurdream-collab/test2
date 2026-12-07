@@ -75,3 +75,35 @@ def test_rejection_also_requires_independent_actor(permission):
     with pytest.raises(GovernanceBlocked,match='self approval'):
         append_event(db,actor(),'case1','reject',{})
     db.commit.assert_not_called()
+
+def test_creation_lock_targets_a_single_existing_postgres_snapshot():
+    from sqlalchemy.dialects import postgresql
+    from mcias.governance_g6 import _lock_case_creation
+
+    db = MagicMock()
+    db.get_bind.return_value.dialect.name = "postgresql"
+    db.connection.return_value.get_isolation_level.return_value = "READ COMMITTED"
+    db.scalar.return_value = "snapshot"
+    _lock_case_creation(db, SimpleNamespace(id="snapshot", organization_id="tenant"))
+    statement = db.scalar.call_args.args[0].compile(dialect=postgresql.dialect())
+    assert str(statement).endswith("FOR NO KEY UPDATE")
+    assert set(statement.params.values()) == {"snapshot", "tenant"}
+
+    db.reset_mock()
+    db.connection.return_value.get_isolation_level.return_value = "REPEATABLE READ"
+    with pytest.raises(GovernanceBlocked, match="READ COMMITTED"):
+        _lock_case_creation(db, SimpleNamespace(id="snapshot", organization_id="tenant"))
+    db.scalar.assert_not_called()
+
+
+@patch("mcias.governance_g6.has_permission",return_value=True)
+def test_case_open_does_not_choose_from_historical_duplicates(permission):
+    from mcias.governance_g6 import open_case
+
+    db = MagicMock()
+    db.get.return_value = SimpleNamespace(id="snapshot", organization_id="org1")
+    db.scalars.return_value.all.return_value = [case(), case()]
+    with pytest.raises(GovernanceBlocked, match="human review"):
+        open_case(db, actor(), "snapshot")
+    db.add.assert_not_called()
+    db.commit.assert_not_called()

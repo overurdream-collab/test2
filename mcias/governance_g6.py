@@ -23,6 +23,23 @@ PERMISSIONS = {
     "link_reaudit": "governance.reaudit",
 }
 
+def _lock_case_creation(db, snapshot):
+    """Serialize both case-creation paths on the same existing G5 parent."""
+    if db.get_bind().dialect.name != "postgresql":
+        return
+    # The existence check must see the winner's commit after a lock wait.
+    if db.connection().get_isolation_level() != "READ COMMITTED":
+        raise GovernanceBlocked("case creation requires PostgreSQL READ COMMITTED")
+    # SQLAlchemy key_share=True without read=True emits FOR NO KEY UPDATE.
+    # It excludes other creators without conflicting with FK key-share locks.
+    locked = db.scalar(select(AuditSnapshot.id).where(
+        AuditSnapshot.id == snapshot.id,
+        AuditSnapshot.organization_id == snapshot.organization_id
+    ).with_for_update(key_share=True))
+    if locked is None:
+        raise GovernanceBlocked("audit snapshot not accessible")
+
+
 def open_case(db, actor, snapshot_id):
     if (not actor.active or not actor.organization_id
         or not has_permission(db, actor, "claims.read")):
@@ -31,11 +48,14 @@ def open_case(db, actor, snapshot_id):
     if snap is None or snap.organization_id != actor.organization_id:
         raise GovernanceBlocked("audit snapshot not accessible")
     # Avoid multiple independent decisions for an identical G5 snapshot.
-    existing = db.scalar(select(GovernanceCase).where(
+    _lock_case_creation(db, snap)
+    existing = db.scalars(select(GovernanceCase).where(
         GovernanceCase.organization_id == actor.organization_id,
-        GovernanceCase.audit_snapshot_id == snap.id).with_for_update())
+        GovernanceCase.audit_snapshot_id == snap.id).limit(2)).all()
+    if len(existing) > 1:
+        raise GovernanceBlocked("duplicate governance cases require human review")
     if existing:
-        return existing
+        return existing[0]
     case = GovernanceCase(organization_id=actor.organization_id, claim_id=snap.claim_id,
         audit_snapshot_id=snap.id, opened_by=actor.id)
     db.add(case)
@@ -123,6 +143,7 @@ def append_event(db, actor, case_id, kind, payload, *, evidence_document_id=None
             or fresh.created_at <= previous.created_at):
             raise GovernanceBlocked("re-audit must be a later G5 snapshot")
         # A G5 audit must already exist; this function does not fabricate one.
+        _lock_case_creation(db, fresh)
         if db.scalar(select(GovernanceCase.id).where(
             GovernanceCase.organization_id == case.organization_id,
             GovernanceCase.audit_snapshot_id == fresh.id)):
