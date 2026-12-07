@@ -32,18 +32,18 @@ def install_guard(operations):
         IF NOT EXISTS (
           SELECT 1 FROM governance_events r
           JOIN governance_cases g ON g.id=r.case_id
-          JOIN audit_snapshots old ON old.id=g.audit_snapshot_id
+          JOIN audit_snapshots parent_audit ON parent_audit.id=g.audit_snapshot_id
           JOIN governance_events o ON o.case_id=g.id AND o.version=r.version-1
           JOIN ingestion_documents d ON d.id=o.evidence_document_id
           WHERE r.id=NEW.reaudit_request_id AND r.kind='request_reaudit'
-            AND r.snapshot_id=old.id AND o.kind='object' AND o.snapshot_id=old.id
-            AND old.claim_id=NEW.claim_id AND g.claim_id=NEW.claim_id
+            AND r.snapshot_id=parent_audit.id AND o.kind='object' AND o.snapshot_id=parent_audit.id
+            AND parent_audit.claim_id=NEW.claim_id AND g.claim_id=NEW.claim_id
             AND r.organization_id=NEW.organization_id AND o.organization_id=NEW.organization_id
-            AND g.organization_id=NEW.organization_id AND old.organization_id=NEW.organization_id
+            AND g.organization_id=NEW.organization_id AND parent_audit.organization_id=NEW.organization_id
             AND d.organization_id=NEW.organization_id AND d.status='extracted'
-            AND old.policy_id=NEW.policy_id AND old.policy_fingerprint=NEW.policy_fingerprint
-            AND NEW.created_at>old.created_at AND old.calculation->>'status'='held'
-            AND old.findings::jsonb @> '{"agents":[{"agent":"evidence","status":"hold",
+            AND parent_audit.policy_id=NEW.policy_id AND parent_audit.policy_fingerprint=NEW.policy_fingerprint
+            AND NEW.created_at>parent_audit.created_at AND parent_audit.calculation->>'status'='held'
+            AND parent_audit.findings::jsonb @> '{"agents":[{"agent":"evidence","status":"hold",
                     "reason":"independent_invoice_line_missing"}]}'::jsonb
             AND NOT EXISTS (SELECT 1 FROM governance_events next
                             WHERE next.case_id=g.id AND next.version>r.version)
