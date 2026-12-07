@@ -1,12 +1,14 @@
 """Synthetic G4 -> G5 -> G6 pilot; no institution policy or production activation."""
 
 from copy import deepcopy
+from dataclasses import replace
 from datetime import date, datetime, timedelta, timezone
 from decimal import Decimal
 from hashlib import sha256
 import hmac
 import io
 import json
+import os
 import secrets
 
 import pytest
@@ -26,8 +28,9 @@ from mcias.ingestion.orchestrator import ingest
 from mcias.models import Base, SourceFile, Organization, Permission, Role, RolePermission, SessionToken, User, UserRole
 from mcias.models_audit import AuditSnapshot
 from mcias.models_claims import ClaimEntry, ClaimXlsxMapping
+from mcias.models_governance_g6 import GovernanceCase
 from mcias.models_ingestion import IngestionDocument
-from mcias.reporting_g7 import freeze_batch
+from mcias.reporting_g7 import create_snapshot, freeze_batch
 from mcias.models_reference import BeneficiaryCategory, BeneficiaryEnrollment, ContractVersion, ProviderTariff
 from mcias.palermo2 import verify
 from mcias.storage import EncryptedStore
@@ -137,7 +140,8 @@ def _request(db, user, method, path, **kwargs):
                                         "invoice_original_corrupt", "invoice_basis_conflict",
                                         "invoice_unknown_basis", "invoice_missing_store", "invoice_legacy_snapshot",
                                         "invoice_mapped_gross", "invoice_mapped_net", "invoice_mapped_bad_pin",
-                                        "invoice_mapped_ambiguous"])
+                                        "invoice_mapped_ambiguous", "invoice_reaudit_linked",
+                                        "invoice_reaudit_unlinked"])
 def test_synthetic_document_audit_human_review(tmp_path, monkeypatch, scenario):
     monkeypatch.setenv("MCIAS_ENVIRONMENT", "development")
     monkeypatch.setenv("MCIAS_MALWARE_SCAN", "disabled")
@@ -155,7 +159,7 @@ def test_synthetic_document_audit_human_review(tmp_path, monkeypatch, scenario):
             reviewer = User(username="SYN-reviewer", password_hash="not-a-login", organization_id=org.id)
             db.add_all([auditor, reviewer])
             db.flush()
-            _grant_permissions(db, auditor, "claims.read", "policies.approve", "governance.propose")
+            _grant_permissions(db, auditor, "claims.read", "policies.approve", "governance.propose", "governance.reaudit")
             _grant_permissions(db, reviewer, "policies.review", "governance.approve", "governance.review")
 
             dates = {"effective_from": date(2026, 1, 1), "effective_until": date(2027, 1, 1)}
@@ -179,6 +183,7 @@ def test_synthetic_document_audit_human_review(tmp_path, monkeypatch, scenario):
             grant = dict(organization_id=org.id, policy_id=POLICY.policy_id,
                          policy_fingerprint=digest, approver_id=auditor.id, reviewer_id=reviewer.id,
                          signature=signature)
+            is_reaudit = scenario.startswith("invoice_reaudit_")
             if scenario in ("invoice_gross", "invoice_net"):
                 response = _request(db, auditor, "POST", "/api/v1/audit-policies/grants", json=grant)
                 assert response.status_code == 201
@@ -290,7 +295,7 @@ def test_synthetic_document_audit_human_review(tmp_path, monkeypatch, scenario):
             assert snapshot.calculation["source_id"] == entry.extracted_record_id
             case = open_case(db, auditor, snapshot.id)
             proposed = append_event(db, auditor, case.id, "propose", {"reason_code": "SYN_PILOT"})
-            if scenario in ("standard", "invoice_gross", "invoice_mapped_gross"):
+            if is_reaudit or scenario in ("standard", "invoice_gross", "invoice_mapped_gross"):
                 assert snapshot.verification["status"] == "verified"
                 assert snapshot.calculation["claimed"] == ("200.00" if invoice_case else "200.13")
                 assert snapshot.calculation["payable"] == "64.00"
@@ -324,6 +329,45 @@ def test_synthetic_document_audit_human_review(tmp_path, monkeypatch, scenario):
                     report, _ = freeze_batch(batch, [entry], [snapshot], [case], [proposed, approved])
                     assert report["rows"][0]["state"] == "approved"
                     assert report["rows"][0]["payable"] == "64.00"
+                    if is_reaudit:
+                        first = create_snapshot(db, reviewer, batch.id)
+                        append_event(db, auditor, case.id, "object", {},
+                                     evidence_document_id=invoice["document_id"])
+                        append_event(db, auditor, case.id, "request_reaudit", {})
+                        # A second signed synthetic grant models the existing
+                        # separate-snapshot path, not same-policy reruns.
+                        next_policy = replace(POLICY, policy_id="SYN-REAUDIT")
+                        new_digest = fingerprint_policy(next_policy)
+                        new_signature = hmac.new(os.environ["MCIAS_G5_POLICY_VERIFICATION_KEY"].encode(),
+                            "|".join((org.id, new_digest, auditor.id, reviewer.id)).encode(),
+                            sha256).hexdigest()
+                        enroll_grant(db, actor=auditor, **{**grant, "policy_id": next_policy.policy_id,
+                            "policy_fingerprint": new_digest, "signature": new_signature})
+                        new_auth = verify_registered_policy(db, organization_id=org.id,
+                                                           policy_fingerprint=new_digest)
+                        fresh = run_audit(db, auditor, entry.id, next_policy,
+                                          verified_authorization=new_auth)
+                        if scenario == "invoice_reaudit_linked":
+                            link = append_event(db, auditor, case.id, "link_reaudit",
+                                                {"new_snapshot_id": fresh.id})
+                            assert link.snapshot_id == fresh.id
+                            second = db.get(GovernanceCase, link.payload["linked_case_id"])
+                        else:
+                            second = open_case(db, auditor, fresh.id)
+                        append_event(db, auditor, second.id, "propose", {})
+                        append_event(db, reviewer, second.id, "approve", {})
+                        revised = create_snapshot(db, reviewer, batch.id)
+                        updated = revised.dataset["rows"][0]
+                        assert updated["audit_snapshot_id"] == fresh.id
+                        if scenario == "invoice_reaudit_unlinked":
+                            assert updated["hold_reason"] == "unresolved_reaudit_lineage"
+                            assert updated["payable"] is updated["deduction"] is None
+                        else:
+                            assert updated["state"] == "approved"
+                            assert updated["payable"] == "64.00"
+                        assert first.dataset["rows"][0]["audit_snapshot_id"] == snapshot.id
+                        assert first.dataset["rows"][0]["payable"] == "64.00"
+                        return
                     broken = deepcopy(snapshot)
                     broken.findings = {"agents": changed}
                     report, _ = freeze_batch(batch, [entry], [broken], [case], [proposed, approved])

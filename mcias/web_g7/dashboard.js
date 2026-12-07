@@ -11,6 +11,7 @@
   };
   const reasonLabels = {
     awaiting_verified_approval:"بانتظار اعتماد موثّق",
+    unresolved_reaudit_lineage:"الاعتراض السابق لم يُربط بإعادة التدقيق",
     open_objection:"اعتراض مفتوح",unverified_calculation_hold:"حساب غير موثّق",
     financial_reconciliation_hold:"اختلاف في المطابقة المالية",
     policy_rounding_review_required:"فرق تقريب وفق السياسة؛ يحتاج مراجعة"

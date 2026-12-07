@@ -89,6 +89,44 @@ def _replay_signed_policy(claim, snapshot, findings, calculation, stored):
     return policy if independent["status"] == "verified" else None
 
 
+_REAUDIT_KINDS = {"object", "request_reaudit", "link_reaudit"}
+
+
+def _unresolved_reaudit(claim, snapshots, selected, chosen_case, by_snapshot, by_case):
+    """Require an explicit G6 path from each older objection to this case.
+
+    Newer timestamps only select a candidate for the report. They do not
+    establish that a different G5 snapshot supersedes a G6 objection.
+    """
+    reachable = {chosen_case.id: selected} if chosen_case is not None else {}
+    for previous in sorted(snapshots, key=lambda s: (s.created_at, s.id), reverse=True):
+        if previous.id == selected.id:
+            continue
+        cases = by_snapshot.get(previous.id, [])
+        for case in cases:
+            events = sorted(by_case.get(case.id, []), key=lambda e: (e.version, e.id))
+            relevant = [e for e in events if e.kind in _REAUDIT_KINDS]
+            if not relevant:
+                continue
+            if case.claim_id != claim.id or len(cases) != 1 or len(events) < 3:
+                return True
+            objection, request, link = events[-3:]
+            if (objection.kind, request.kind, link.kind) != ("object", "request_reaudit", "link_reaudit"):
+                return True
+            payload = link.payload
+            if not isinstance(payload, dict) or not isinstance(payload.get("linked_case_id"), str):
+                return True
+            successor = reachable.get(payload["linked_case_id"])
+            if (successor is None or successor.created_at <= previous.created_at
+                    or link.snapshot_id != successor.id or payload.get("new_snapshot_id") != successor.id
+                    or request.snapshot_id != previous.id or objection.snapshot_id != previous.id
+                    or not objection.evidence_document_id
+                    or request.version != objection.version + 1 or link.version != request.version + 1):
+                return True
+            reachable[case.id] = previous
+    return False
+
+
 def freeze_batch(batch, claims, snapshots, cases, events):
     """Pure builder; never rounds or invents an institution's accounting policy."""
     org = batch.organization_id
@@ -136,7 +174,10 @@ def freeze_batch(batch, claims, snapshots, cases, events):
         payable = None
         deduction = None
         precision_review = None
-        if snapshot and latest and latest.kind == "approve":
+        if snapshot and latest and latest.kind == "approve" and _unresolved_reaudit(
+                claim, possible, snapshot, chosen_case, by_snapshot, by_case):
+            reason = "unresolved_reaudit_lineage"
+        elif snapshot and latest and latest.kind == "approve":
             calc = snapshot.calculation
             findings = snapshot.findings.get("agents", []) if isinstance(snapshot.findings, dict) else []
             independent = verify_palermo2(claim, findings, calc)

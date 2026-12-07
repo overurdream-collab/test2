@@ -239,3 +239,67 @@ def test_t20_forged_total_deduction_with_matching_checksum_is_held():
     dataset, summary = freeze_batch(batch,[claim],[snap],[case],[event])
     assert dataset["rows"][0]["state"] == "held"
     assert summary["by_currency"]["YER"]["payable"] == "0"
+
+
+@pytest.mark.parametrize("lineage, expected_state", [
+    ("objection", "held"),
+    ("requested", "held"),
+    ("wrong_case", "held"),
+    ("wrong_snapshot", "held"),
+    ("missing_request", "held"),
+    ("linked", "approved"),
+    ("two_hops", "approved"),
+    ("same_time", "held"),
+])
+def test_reaudit_requires_traceable_g6_lineage_before_g7_counts_payable(lineage, expected_state):
+    batch, claim, original, old_case, approval = fixture()
+    later = SimpleNamespace(**{**vars(original), "id": "s2", "created_at": T + timedelta(days=1)})
+    new_case = SimpleNamespace(**{**vars(old_case), "id": "g2", "audit_snapshot_id": "s2"})
+    objection = SimpleNamespace(**{**vars(approval), "id": "e3", "version": 3,
+                                  "kind": "object", "evidence_document_id": "synthetic-doc"})
+    request = SimpleNamespace(**{**vars(approval), "id": "e4", "version": 4,
+                                 "kind": "request_reaudit"})
+    link = SimpleNamespace(**{**vars(approval), "id": "e5", "version": 5,
+                              "kind": "link_reaudit", "snapshot_id": "s2",
+                              "payload": {"linked_case_id": "g2", "new_snapshot_id": "s2"}})
+    later_approval = SimpleNamespace(**{**vars(approval), "id": "r2", "case_id": "g2",
+                                        "snapshot_id": "s2"})
+    events = [approval, objection, later_approval]
+    snapshots = [original, later]
+    cases = [old_case, new_case]
+    if lineage != "objection" and lineage != "missing_request":
+        events.append(request)
+    if lineage not in {"objection", "requested"}:
+        events.append(link)
+    if lineage == "wrong_case":
+        link.payload["linked_case_id"] = "unrelated"
+    if lineage == "wrong_snapshot":
+        link.payload["new_snapshot_id"] = "unrelated"
+    if lineage == "same_time":
+        later.created_at = original.created_at
+    if lineage == "two_hops":
+        latest = SimpleNamespace(**{**vars(later), "id": "s3", "created_at": T + timedelta(days=2)})
+        third_case = SimpleNamespace(**{**vars(new_case), "id": "g3", "audit_snapshot_id": "s3"})
+        snapshots.append(latest)
+        cases.append(third_case)
+        for e in (objection, request, link, later_approval):
+            new_event = {**vars(e), "case_id": "g2", "id": f"hop-{e.id}"}
+            if e is link:
+                new_event.update(snapshot_id="s3", payload={"new_snapshot_id": "s3", "linked_case_id": "g3"})
+            else:
+                new_event["snapshot_id"] = "s2"
+            if e is not later_approval:
+                events.append(SimpleNamespace(**new_event))
+        events.append(SimpleNamespace(**{**vars(later_approval), "id": "r3",
+                                         "case_id": "g3", "snapshot_id": "s3"}))
+    dataset, summary = freeze_batch(batch, [claim], list(reversed(snapshots)), cases, events)
+    row = dataset["rows"][0]
+    assert row["state"] == expected_state
+    if expected_state == "held":
+        assert row["hold_reason"] == "unresolved_reaudit_lineage"
+        assert row["payable"] is row["deduction"] is None
+        assert summary["by_currency"]["YER"]["payable"] == "0"
+    else:
+        assert row["payable"] == "64.00"
+        assert summary["by_currency"]["YER"]["payable"] == "64.00"
+        assert summary["by_currency"]["YER"]["approved_count"] == 1
