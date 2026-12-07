@@ -198,3 +198,42 @@ def test_g8_executive_digest_binds_filters_without_echoing_questions(context):
     assert ask.status_code == 200
     assert ask.json()["applied_parameters"] == {"intent": "abstain"}
     assert "PRIVATE_SYNTHETIC_INPUT" not in ask.text
+
+
+def test_executive_capabilities_and_filtered_evidence_privileges(context):
+    client, report_id, _, url = context
+    access = "/api/v1/intelligence/executive/access"
+    assert client.get(access).status_code == 401
+    for actor, expected in (("owner", (True, True)), ("summary", (True, False)),
+                            ("missing", (False, False))):
+        result = client.get(access, headers=auth(client, actor))
+        assert result.status_code == 200
+        assert result.headers["cache-control"] == "no-store"
+        assert result.json() == dict(zip(("can_run", "can_read_evidence"), expected))
+
+    entries = f"/api/v1/report-explorer/snapshots/{report_id}/entries"
+    owner = auth(client, "owner")
+    filters = {"currency": "USD", "state": "approved", "limit": 12}
+    a = client.get(entries, headers=owner, params=filters)
+    b = client.get(entries, headers=owner, params={**filters, "offset": 12})
+    assert a.status_code == b.status_code == 200
+    assert a.json()["total"] == b.json()["total"] == 20
+    seen = a.json()["items"] + b.json()["items"]
+    assert len(seen) == len({row["claim_id"] for row in seen}) == 20
+    assert all(row["currency"] == "USD" and row["state"] == "approved" for row in seen)
+    assert sum(Decimal(row["payable"]) for row in seen) == Decimal("2400")
+    assert "synthetic-private" not in a.text
+    assert client.get(entries, headers=auth(client, "foreign"), params=filters).status_code == 404
+
+    engine = create_engine(url)
+    with Session(engine) as db:
+        role = db.scalar(select(Role).where(Role.code == "exec_test_analyst"))
+        detail = db.scalar(select(Permission).where(Permission.code == "reports.details.read"))
+        grant = db.scalar(select(RolePermission).where(
+            RolePermission.role_id == role.id, RolePermission.permission_id == detail.id))
+        db.delete(grant)
+        db.commit()
+    engine.dispose()
+    assert client.get(access, headers=owner).json() == {
+        "can_run": True, "can_read_evidence": False}
+    assert client.get(entries, headers=owner, params=filters).status_code == 403

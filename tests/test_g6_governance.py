@@ -76,24 +76,33 @@ def test_rejection_also_requires_independent_actor(permission):
         append_event(db,actor(),'case1','reject',{})
     db.commit.assert_not_called()
 
-def test_creation_lock_targets_a_single_existing_postgres_snapshot():
+def test_postgres_creation_lock_is_stable_scoped_and_needs_no_snapshot_update():
     from sqlalchemy.dialects import postgresql
     from mcias.governance_g6 import _lock_case_creation
 
     db = MagicMock()
     db.get_bind.return_value.dialect.name = "postgresql"
     db.connection.return_value.get_isolation_level.return_value = "READ COMMITTED"
-    db.scalar.return_value = "snapshot"
-    _lock_case_creation(db, SimpleNamespace(id="snapshot", organization_id="tenant"))
-    statement = db.scalar.call_args.args[0].compile(dialect=postgresql.dialect())
-    assert str(statement).endswith("FOR NO KEY UPDATE")
-    assert set(statement.params.values()) == {"snapshot", "tenant"}
+    def lock_key(tenant, snapshot):
+        _lock_case_creation(db, SimpleNamespace(id=snapshot, organization_id=tenant))
+        statement = db.execute.call_args.args[0].compile(dialect=postgresql.dialect())
+        assert "pg_advisory_xact_lock" in str(statement)
+        assert "BIGINT" in str(statement)
+        assert "audit_snapshots" not in str(statement)
+        key, = statement.params.values()
+        assert -(2**63) <= key < 2**63
+        return key
+
+    key = lock_key("tenant", "snapshot")
+    assert key == lock_key("tenant", "snapshot")
+    assert key != lock_key("other-tenant", "snapshot")
+    assert key != lock_key("tenant", "other-snapshot")
 
     db.reset_mock()
     db.connection.return_value.get_isolation_level.return_value = "REPEATABLE READ"
     with pytest.raises(GovernanceBlocked, match="READ COMMITTED"):
         _lock_case_creation(db, SimpleNamespace(id="snapshot", organization_id="tenant"))
-    db.scalar.assert_not_called()
+    db.execute.assert_not_called()
 
 
 @patch("mcias.governance_g6.has_permission",return_value=True)

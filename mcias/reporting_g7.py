@@ -121,15 +121,18 @@ def freeze_batch(batch, claims, snapshots, cases, events):
         if snapshot:
             _same_org(snapshot, org)
         cands = by_snapshot.get(snapshot.id, []) if snapshot else []
-        chosen_case = max(cands, key=lambda c: (c.created_at, c.id)) if cands else None
-        if chosen_case and chosen_case.claim_id != claim.id:
+        if any(case.claim_id != claim.id for case in cands):
             raise ReportBlocked("governance case claim mismatch")
+        # Historical concurrent creations can leave multiple cases. No case or
+        # decision takes precedence: keep the claim in the review register.
+        duplicate_cases = len(cands) > 1
+        chosen_case = cands[0] if len(cands) == 1 else None
         events_for_case = by_case.get(chosen_case.id, []) if chosen_case else []
         if any(e.snapshot_id != chosen_case.audit_snapshot_id for e in events_for_case):
             raise ReportBlocked("governance evidence snapshot mismatch")
         latest = max(events_for_case, key=lambda e: (e.version, e.id)) if events_for_case else None
         state = "held"
-        reason = "awaiting_verified_approval"
+        reason = "duplicate_governance_cases" if duplicate_cases else "awaiting_verified_approval"
         payable = None
         deduction = None
         precision_review = None

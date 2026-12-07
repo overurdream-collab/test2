@@ -15,6 +15,7 @@ import {
 } from "./ui.js";
 import { ApiClient } from "./api.js";
 import { renderView } from "./views.js";
+import { renderMasterData } from "./master_data.js";
 const api = new ApiClient();
 let routes = [],
   context = null,
@@ -567,6 +568,8 @@ function render() {
         L("اختر وحدة من القائمة.", "Choose a module from navigation."),
       ),
     );
+  } else if (route.kind === "master-data") {
+    renderMasterData({ root, context, api, demo });
   } else {
     renderView({
       root,

@@ -6,12 +6,13 @@ from mcias.audit_authorization import VerifiedPolicyAuthorization, verify_regist
 from mcias.audit_policy_registry import resolve_grant
 from mcias.audit_policy_replay import REPLAY_KEY, fingerprint_policy, make_policy_witness
 from mcias.audit_agents import inspect_claim
+from mcias.audit_invoice_evidence import verify_marked_gross_proof
 from mcias.palermo2 import verify
 from mcias.models_claims import ClaimEntry
 from mcias.models_audit import AuditSnapshot
 from mcias.models import AuditLog
 
-def run_audit(db,actor,claim_id,policy:AuditPolicy,*,verified_authorization=None):
+def run_audit(db,actor,claim_id,policy:AuditPolicy,*,verified_authorization=None,evidence_store=None):
     # The caller must supply a verified, tenant-bound authorization from a
     # trusted G1 signer; a client-side 'approved=True' flag is insufficient.
     # A caller-supplied dictionary is not proof of a cryptographic signature.
@@ -47,9 +48,12 @@ def run_audit(db,actor,claim_id,policy:AuditPolicy,*,verified_authorization=None
     existing=db.scalar(select(AuditSnapshot).where(AuditSnapshot.claim_id==claim.id,
         AuditSnapshot.policy_fingerprint==fp))
     if existing:
+        if (existing.calculation.get("status") == "calculated"
+                and not verify_marked_gross_proof(claim, existing.findings.get("agents"))):
+            raise PolicyBlocked("existing snapshot has no verified gross invoice basis")
         return existing
     checks=inspect_claim(db,claim,policy,expected_tariff=policy.tariff,
-        expected_currency=policy.currency)
+        expected_currency=policy.currency,evidence_store=evidence_store)
     blocked=checks["review_required"] or checks["tariff"] is None or checks["contract"] is None
     if blocked:
         calculation={"status":"held","reason":"unresolved_reference_or_evidence",

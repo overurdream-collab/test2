@@ -61,3 +61,18 @@ def immutable_claim_entry(*args):
 @event.listens_for(ClaimAttachment,"before_delete")
 def immutable_claim_attachment(*args):
     raise ValueError("claim attachment provenance is immutable")
+
+
+class ClaimXlsxMapping(Base):
+    """One mapping for a source-bound batch; corrections require a new original."""
+    __tablename__ = "claim_xlsx_mappings"
+    batch_id: Mapped[str] = mapped_column(ForeignKey("claim_batches.id"), primary_key=True)
+    job_id: Mapped[str] = mapped_column(ForeignKey("ingestion_jobs.id"), nullable=False)
+    columns: Mapped[dict] = mapped_column(JSON, nullable=False)
+    sha256: Mapped[str] = mapped_column(String(64), nullable=False)
+
+
+@event.listens_for(ClaimXlsxMapping, "before_update")
+@event.listens_for(ClaimXlsxMapping, "before_delete")
+def immutable_xlsx_mapping(*args):
+    raise ValueError("claim source mapping is immutable")

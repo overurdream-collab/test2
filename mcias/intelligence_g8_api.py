@@ -10,6 +10,7 @@ from mcias.config import Settings
 from sqlalchemy import create_engine
 from mcias.auth import resolve_user
 from mcias.tenant import require_organization
+from mcias.policy import has_permission
 from mcias.models_g8 import AnalysisTaskVersion, AnalysisTaskEvent, AnalysisRun
 from mcias.intelligence_review_g8 import add_review, reviews_summary
 from mcias.intelligence_g8 import IntelligenceBlocked, SOURCE, DIMENSIONS, INDICATORS
@@ -219,6 +220,17 @@ class ExecutiveRequest(BaseModel):
                        "forecast", "query", "ask"]
     report_ids: list[str] = Field(min_length=1, max_length=12)
     parameters: dict = Field(default_factory=dict, max_length=12)
+
+
+@router.get("/executive/access")
+def executive_access(authorization: str | None = Header(default=None),
+                     db: Session = Depends(get_db)):
+    """Present effective capabilities without listing or granting role assignments."""
+    actor = _actor(db, authorization, "intelligence.read")
+    can_run = all(has_permission(db, actor, permission)
+                  for permission in ("intelligence.run", "reports.read"))
+    return {"can_run": can_run, "can_read_evidence": (
+        can_run and has_permission(db, actor, "reports.details.read"))}
 
 
 @router.post("/executive")

@@ -5,6 +5,7 @@ from hashlib import sha256
 import json
 
 from mcias.audit_agents import AGENTS
+from mcias.audit_invoice_evidence import verify_marked_gross_proof
 
 
 def _finite(value):
@@ -102,6 +103,8 @@ def verify(claim, findings, calculation, *, policy=None):
         issues.append("calculation_held")
         calculation = calculation if isinstance(calculation, dict) else {}
     else:
+        if not verify_marked_gross_proof(claim, findings):
+            issues.append("invoice_amount_basis_unverified")
         try:
             _reconcile(claim, calculation, policy, issues)
         except (DecimalException, ValueError, TypeError, AttributeError):

@@ -3,9 +3,14 @@
 Every re-audit references a separately generated G5 snapshot; never change the
 original claim, audit snapshot or governance decision.
 """
-from sqlalchemy import select
+from hashlib import sha256
+import json
+
+from sqlalchemy import BigInteger, cast, func, select
+from mcias.audit_invoice_evidence import verify_marked_gross_proof
 from mcias.models import AuditLog
 from mcias.models_audit import AuditSnapshot
+from mcias.models_claims import ClaimEntry
 from mcias.models_governance_g6 import GovernanceCase, GovernanceEvent
 from mcias.models_ingestion import IngestionDocument
 from mcias.policy import has_permission
@@ -24,21 +29,20 @@ PERMISSIONS = {
 }
 
 def _lock_case_creation(db, snapshot):
-    """Serialize both case-creation paths on the same existing G5 parent."""
+    """Serialize both G6 creators without needing UPDATE on a G5 snapshot."""
     if db.get_bind().dialect.name != "postgresql":
         return
     # The existence check must see the winner's commit after a lock wait.
     if db.connection().get_isolation_level() != "READ COMMITTED":
         raise GovernanceBlocked("case creation requires PostgreSQL READ COMMITTED")
-    # SQLAlchemy key_share=True without read=True emits FOR NO KEY UPDATE.
-    # It excludes other creators without conflicting with FK key-share locks.
-    locked = db.scalar(select(AuditSnapshot.id).where(
-        AuditSnapshot.id == snapshot.id,
-        AuditSnapshot.organization_id == snapshot.organization_id
-    ).with_for_update(key_share=True))
-    if locked is None:
-        raise GovernanceBlocked("audit snapshot not accessible")
-
+    # Authorize the immutable snapshot before taking the same transaction-scoped
+    # lock in either path. JSON tuple encoding avoids ambiguous concatenation.
+    material = json.dumps(
+        ("mcias:g6:governance-case:v1", snapshot.organization_id, snapshot.id),
+        ensure_ascii=True, separators=(",", ":"),
+    ).encode("ascii")
+    key = int.from_bytes(sha256(material).digest()[:8], "big", signed=True)
+    db.execute(select(func.pg_advisory_xact_lock(cast(key, BigInteger))))
 
 def open_case(db, actor, snapshot_id):
     if (not actor.active or not actor.organization_id
@@ -110,6 +114,13 @@ def append_event(db, actor, case_id, kind, payload, *, evidence_document_id=None
             or snap.calculation.get("status") != "calculated"
             or snap.verification.get("status") != "verified"):
             raise GovernanceBlocked("held or unverified items cannot be approved")
+        # Older immutable snapshots may have accepted a marked invoice solely
+        # because an attachment existed. Do not let a fresh approval bypass
+        # the explicit source-basis witness; never mutate old snapshots/events.
+        claim = db.get(ClaimEntry, case.claim_id)
+        if (claim is None or claim.organization_id != case.organization_id
+            or not verify_marked_gross_proof(claim, snap.findings.get("agents"))):
+            raise GovernanceBlocked("claim or invoice amount basis is unverified")
     if kind == "object" and not evidence_document_id:
         raise GovernanceBlocked("objection requires linked evidence")
     if evidence_document_id:

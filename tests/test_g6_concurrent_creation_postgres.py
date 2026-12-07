@@ -130,3 +130,24 @@ def test_parallel_first_open_and_reaudit_have_one_case(scenario, first, second):
         assert len(links) == int(first == "link")
         if links:
             assert links[0].payload["linked_case_id"] == first_id
+
+
+def test_g6_creation_lock_can_be_acquired_in_postgres_read_only_transaction(scenario):
+    from mcias.governance_g6 import _lock_case_creation
+
+    engine, _, _, _, snapshot_id = scenario
+    with Session(engine) as db:
+        db.execute(text("SET TRANSACTION READ ONLY"))
+        snapshot = db.get(AuditSnapshot, snapshot_id)
+        assert snapshot is not None
+        _lock_case_creation(db, snapshot)
+        assert db.scalar(text(
+            "SELECT count(*) FROM pg_locks WHERE pid = pg_backend_pid() "
+            "AND locktype = 'advisory' AND granted"
+        )) == 1
+        db.rollback()
+
+        assert db.scalar(text(
+            "SELECT count(*) FROM pg_locks WHERE pid = pg_backend_pid() "
+            "AND locktype = 'advisory' AND granted"
+        )) == 0

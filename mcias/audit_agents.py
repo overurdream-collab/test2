@@ -1,12 +1,13 @@
 """Eight specialized *advisory* checks, with explicit provenance and no AI verdict."""
 from sqlalchemy import select
+from mcias.audit_invoice_evidence import inspect_invoice_line
 from mcias.models_reference import BeneficiaryEnrollment, ProviderTariff
 from mcias.models_claims import ClaimAttachment, ClaimEntry
 from mcias.reference import ReferenceConflict, active_contract
 
 AGENTS=("eligibility","contract","tariff","exclusion","caps","cost_sharing","duplicates","evidence")
 
-def inspect_claim(db,claim:ClaimEntry,policy,*,expected_tariff=None,expected_currency=None):
+def inspect_claim(db,claim:ClaimEntry,policy,*,expected_tariff=None,expected_currency=None,evidence_store=None):
     findings=[]
     def add(agent,status,reason,reference=None):
         findings.append({"agent":agent,"status":status,"reason":reason,"reference":reference})
@@ -50,10 +51,19 @@ def inspect_claim(db,claim:ClaimEntry,policy,*,expected_tariff=None,expected_cur
         duplicates[:10] if duplicates else None)
     attachments=db.scalars(select(ClaimAttachment.id).where(
         ClaimAttachment.organization_id==claim.organization_id,ClaimAttachment.claim_id==claim.id)).all()
-    add("evidence","pass" if attachments else "hold","attachment linked" if attachments else "no linked evidence",
-        attachments)
+    invoice = inspect_invoice_line(db,claim,evidence_store)
+    evidence_complete = bool(attachments) if invoice is None else invoice["status"] == "pass"
+    if invoice is None:
+        add("evidence","pass" if attachments else "hold","attachment linked" if attachments else "no linked evidence",
+            attachments)
+    else:
+        proof=invoice.get("proof")
+        add("evidence",invoice["status"],invoice["reason"],
+            [proof["invoice"]["attachment_id"]] if proof else [])
+        if proof:
+            findings[-1]["invoice_line_proof"]=proof
     assert tuple(x["agent"] for x in findings)==AGENTS
     return {"findings":findings,"contract":contract,"tariff":tariff if tariff_ok else None,
             "enrollment":enrollment[0] if len(enrollment)==1 else None,
-            "eligible":len(enrollment)==1,"evidence_complete":bool(attachments),
+            "eligible":len(enrollment)==1,"evidence_complete":evidence_complete,
             "review_required":bool(duplicates) or any(x["status"]=="hold" for x in findings)}

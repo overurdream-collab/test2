@@ -1,13 +1,15 @@
 """Tenant-isolated G4 batch and claim API."""
+import json
 from typing import Literal
-from fastapi import APIRouter, Depends, Header, HTTPException, Query, Response
+from fastapi import APIRouter, Depends, Header, HTTPException, Query, Request, Response
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 from mcias.app import get_db
 from mcias.auth import resolve_user
 from mcias.tenant import require_organization
 from mcias.models_claims import ClaimBatch, ClaimEntry, ClaimAttachment
-from mcias.claim_batches import BatchConflict, stage, preview, resume, attach
+from mcias.claim_batches import BatchConflict, stage, preview, resume, attach, source_columns
+from mcias.claim_normalization import FIELDS
 from mcias.claim_template_g4 import render_claim_template
 
 router=APIRouter(prefix="/api/v1/claims",tags=["claims"])
@@ -46,6 +48,53 @@ def create_batch(document_id: str,authorization: str | None=Header(default=None)
     actor=_actor(db,authorization,"claims.import")
     batch=_run(db,lambda:stage(db,actor,document_id))
     return {"id":batch.id,"status":batch.status,"record_count":batch.record_count}
+
+@router.get("/batches/from-document/{document_id}/xlsx-columns")
+def inspect_xlsx_columns(document_id:str,response:Response,
+                         authorization:str|None=Header(default=None),db:Session=Depends(get_db)):
+    actor=_actor(db,authorization,"claims.import")
+    require_organization(db,actor,actor.organization_id,"ingestion.read")
+    response.headers["Cache-Control"]="no-store"
+    return _run(db,lambda:source_columns(db,actor,document_id))
+
+
+@router.post("/batches/from-document/{document_id}/mapped-xlsx",status_code=201)
+async def create_mapped_xlsx_batch(document_id:str,request:Request,
+                                   authorization:str|None=Header(default=None),db:Session=Depends(get_db)):
+    actor=_actor(db,authorization,"claims.import")
+    require_organization(db,actor,actor.organization_id,"ingestion.read")
+    data=bytearray()
+    async for chunk in request.stream():
+        if len(data)+len(chunk)>1_000_000:
+            raise HTTPException(413,"column mapping too large")
+        data.extend(chunk)
+    try:
+        body=json.loads(data)
+    except (ValueError, RecursionError):
+        raise HTTPException(400,"invalid column mapping") from None
+    if not isinstance(body,dict) or set(body)!={"job_id","worksheets"}:
+        raise HTTPException(400,"invalid column mapping")
+    job_id, sheets=body["job_id"],body["worksheets"]
+    if (not isinstance(job_id,str) or not 1<=len(job_id)<=36
+            or not isinstance(sheets,dict) or not 1<=len(sheets)<=50
+            or any(index not in {str(n) for n in range(1,51)} or not isinstance(fields,dict)
+                   or set(fields)!=set(FIELDS)
+                   or any(not isinstance(header,str) or not 1<=len(header)<=256
+                          for header in fields.values())
+                   for index,fields in sheets.items())):
+        raise HTTPException(400,"invalid column mapping")
+    batch=_run(db,lambda:stage(db,actor,document_id,columns=sheets,expected_job_id=job_id))
+    return {"id":batch.id,"status":batch.status,"record_count":batch.record_count}
+
+
+@router.get("/batches/{batch_id}/line-checks")
+def line_checks(batch_id:str,response:Response,limit:int=Query(default=25,ge=1,le=100),
+                offset:int=Query(default=0,ge=0),authorization:str|None=Header(default=None),
+                db:Session=Depends(get_db)):
+    actor=_actor(db,authorization,"claims.read")
+    response.headers["Cache-Control"]="no-store"
+    return _run(db,lambda:preview(db,actor,batch_id,limit,offset,include_reference=False))
+
 
 @router.get("/batches/{batch_id}/preview")
 def batch_preview(batch_id:str,limit:int=Query(default=100,ge=1,le=500),

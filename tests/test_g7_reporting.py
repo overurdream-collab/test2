@@ -115,6 +115,41 @@ def test_incomplete_batch_fails_closed():
     with pytest.raises(ReportBlocked, match="not fully imported"):
         freeze_batch(batch,[claim],[snap],[case],[event])
 
+def test_multiple_cases_on_selected_snapshot_never_make_a_claim_payable():
+    before = frozen()
+    batch, claim, snap, case, event = fixture()
+    duplicate = SimpleNamespace(**{**vars(case), "id": "g2", "created_at": T + timedelta(days=1)})
+    second_approval = SimpleNamespace(**{**vars(event), "id": "e3", "case_id": duplicate.id})
+    dataset, summary = freeze_batch(batch, [claim], [snap], [duplicate, case],
+                                    [second_approval, event])
+    row = dataset["rows"][0]
+    assert row["state"] == "held"
+    assert row["hold_reason"] == "duplicate_governance_cases"
+    assert row["audit_snapshot_id"] == snap.id
+    assert row["governance_case_id"] is row["governance_event_id"] is None
+    assert row["payable"] is row["deduction"] is None
+    assert summary["by_currency"]["YER"]["held_claimed"] == "200"
+    assert summary["by_currency"]["YER"]["payable"] == "0"
+    assert summary["by_currency"]["YER"]["deductions"] == "0"
+    assert verify_snapshot(before)
+    assert before.summary["by_currency"]["YER"]["payable"] == "64.00"
+
+
+@pytest.mark.parametrize("status, record_count, imported_count, include_claim", [
+    ("staged", 1, 0, False),
+    ("importing", 2, 1, True),
+    ("review_required", 2, 1, True),
+    ("imported", 2, 1, True),
+    ("imported", 1, 0, True),
+])
+def test_unreconciled_batch_cannot_freeze_partial_totals(
+        status, record_count, imported_count, include_claim):
+    batch, claim, snap, case, event = fixture()
+    batch.status, batch.record_count, batch.imported_count = status, record_count, imported_count
+    with pytest.raises(ReportBlocked, match="not fully imported"):
+        freeze_batch(batch, [claim] if include_claim else [], [snap], [case], [event])
+
+
 def test_frozen_dataset_tampering_detected():
     report = frozen()
     report.dataset["rows"][0]["payable"] = "64000"

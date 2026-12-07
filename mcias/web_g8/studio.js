@@ -2,7 +2,7 @@
 /* MCIAS G8: same-origin, no patient details, no persistent auth tokens. */
 (() => {
   const byId = name => document.getElementById(name);
-  const app = {token:null, view:"summary", tasks:[], reports:[]};
+  const app = {token:null, executiveAccess:null, view:"summary", tasks:[], reports:[]};
   const names = {
     executive:["مركز دعم القرار","تحليلات مالية موثقة من تقارير G7؛ النتائج لا تقرر الدفع أو التغطية."],
     summary:["التحليل التاريخي للمطالبات","مؤشرات وصفية قابلة للتتبع إلى نسخ التقارير المالية."],
@@ -60,9 +60,9 @@
     return response.status===204?null:response.json();
   }
   function authReset() {
-    app.token=null;app.tasks=[];app.reports=[];
+    app.token=null;app.executiveAccess=null;app.tasks=[];app.reports=[];
     resetExecutive();
-    drawExecutiveFields();
+    updateExecutiveLanguage();
     byId("workArea").hidden=true;byId("loginSection").hidden=false;
     byId("logout").hidden=true;
     byId("g8Connected").classList.remove("connected");
@@ -85,7 +85,7 @@
       byId("g8Connected").classList.add("connected");
       byId("connectionText").textContent="جلسة نشطة";
       byId("password").value="";byId("otp").value="";
-      await Promise.all([loadReports(),loadTasks()]);
+      await Promise.all([loadReports(),loadTasks(),loadExecutiveAccess()]);
     }catch(error){warn(error.message,true);}
     finally{button.disabled=false;}
   }
@@ -462,6 +462,14 @@
     if(value==="review_only")return tr("للمراجعة فقط","Review only");
     return typeof value==="string"&&Object.hasOwn(execValues,value)?tr(...execValues[value]):fmt(value);
   }
+  async function loadExecutiveAccess(){
+    const token=app.token;
+    let access=null;
+    try{access=await api("/api/v1/intelligence/executive/access");}catch(_error){}
+    if(token&&token===app.token){
+      app.executiveAccess=access;updateExecutiveLanguage();
+    }
+  }
   function updateExecutiveLanguage() {
     const last=byId("execOperation").value||"spend";
     const section=byId("view-executive");
@@ -479,9 +487,11 @@
       .map(input=>[input.id,input.value]));
     const mode=empty("execOperation");
     for(const [key,pair] of Object.entries(operations)){
+      if(key!=="spend"&&!app.executiveAccess?.can_read_evidence)continue;
       const option=el("option",tr(...pair));option.value=key;mode.append(option);
     }
-    mode.value=last;
+    mode.value=[...mode.options].some(o=>o.value===last)?last:"spend";
+    byId("execRun").disabled=!app.executiveAccess?.can_run;
     drawExecutiveFields();
     for(const [id,input] of Object.entries(inputs))if(byId(id))byId(id).value=input;
     if(executiveLast)renderExecutive(executiveLast);
@@ -505,7 +515,7 @@
   function resetExecutive(){
     executiveLast=null;
     ++executiveSequence;
-    byId("execRun").disabled=false;
+    byId("execRun").disabled=!app.executiveAccess?.can_run;
     empty("executiveOutput");
   }
   function drawExecutiveFields(){
@@ -601,7 +611,7 @@
     }
     return dl;
   }
-  function execMetrics(output){
+  function execMetrics(output, onEvidence){
     const rows=Array.isArray(output.by_currency)?output.by_currency:
       Array.isArray(output.currencies)?output.currencies:[];
     const box=el("div",undefined,"g8-exec-metrics");
@@ -610,6 +620,13 @@
         if(!Object.hasOwn(item,key)) continue;
         const card=el("div",execName(key)+" · "+(item.currency||""),"g8-exec-card");
         card.append(el("strong",execVal(item[key])));
+        if(onEvidence&&["claimed","approved_payable","payable","approved_deductions","deductions"].includes(key)){
+          const inspect=el("button",tr("عرض البنود","Inspect rows"),"btn btn-ghost");
+          inspect.type="button";
+          inspect.setAttribute("aria-label",tr("عرض بنود ","Inspect rows for ")+execName(key)+" · "+item.currency);
+          inspect.addEventListener("click",()=>onEvidence(item.currency,key==="claimed"?"":"approved"));
+          card.append(inspect);
+        }
         box.append(card);
       }
     }
@@ -620,8 +637,10 @@
     const card=el("div",null,"panel g8-executive-results");
     card.append(el("h3",tr(...operations[result.operation])));
     card.append(el("p",tr("للمراجعة فقط • المبالغ حسب العملة","Review only • amounts remain currency-separated"),"g8-note"));
+    let focusEvidence=null;
     if(result.operation==="spend"){
-      card.append(execMetrics(result.output));
+      card.append(execMetrics(result.output,app.executiveAccess?.can_read_evidence?
+        (currency,state)=>focusEvidence(currency,state):null));
       const metricsMeta=el("details");
       metricsMeta.append(el("summary",tr("التعريفات والبيانات غير المتاحة","Definitions and unavailable data")),execNode(result.output));
       card.append(metricsMeta);
@@ -633,27 +652,66 @@
     if(Object.keys(result.applied_parameters).length){
       proof.append(el("h4",tr("معاملات التشغيل","Applied parameters")),execNode(result.applied_parameters));
     }
-    for(const source of result.sources){
-      const row=el("p"), details=el("button",tr("عرض أدلة G7 المصرّح بها","View authorized G7 evidence"),"btn btn-ghost");
-      details.type="button";
+    if(app.executiveAccess?.can_read_evidence){
+      const form=el("form",null,"g8-executive-parameters");
+      const sourceSelect=el("select");sourceSelect.id="exec_evidence_source";
+      const sourceLabel=el("label",tr("نسخة التقرير","Report snapshot"));sourceLabel.htmlFor=sourceSelect.id;
+      for(const source of result.sources){
+        const option=el("option",source.report_id+" / v"+source.version+" / "+brief(source.fingerprint,20));
+        option.value=source.report_id;sourceSelect.append(option);
+      }
+      const sourceField=el("div");sourceField.append(sourceLabel,sourceSelect);form.append(sourceField);
+      const currencies=result.operation==="spend"?result.output.by_currency.map(row=>row.currency):[];
+      execField(form,"evidence_currency",["العملة","Currency"],"select",{
+        choices:[["",["كل العملات","All currencies"]],...currencies.map(c=>[c,[c,c]])],required:false});
+      execField(form,"evidence_state",["الحالة","State"],"select",{
+        choices:[["",["كل الحالات","All states"]],["approved",["معتمدة","Approved"]],
+          ["held",["معلّقة للمراجعة","Held for review"]]],required:false});
+      const submit=el("button",tr("عرض البنود","View rows"),"btn btn-ghost");submit.type="submit";form.append(submit);
       const target=el("div");
-      row.append(el("code",source.report_id+" / v"+source.version+" / "+source.fingerprint),details);
-      details.addEventListener("click",async()=>{
-        const token=app.token, current=executiveLast;
-        details.disabled=true;
+      let sequence=0;
+      async function loadEvidence(offset=0){
+        const token=app.token, order=++sequence;
+        const current=()=>token&&app.token===token&&result===executiveLast&&card.isConnected&&order===sequence;
+        const params=new URLSearchParams({limit:"20",offset:String(offset)});
+        for(const filter of ["currency","state"]){
+          const value=byId("exec_evidence_"+filter).value;
+          if(value)params.set(filter,value);
+        }
+        target.replaceChildren(el("p",tr("جارٍ تحميل البنود…","Loading rows…"),"g8-note"));
         try{
-          const data=await api("/api/v1/report-explorer/snapshots/"+encodeURIComponent(source.report_id)+"/entries?limit=20");
-          if(!token||app.token!==token||current!==executiveLast)return;
-          target.replaceChildren(el("p",tr("أول النتائج المصرّح بها: ","First authorized rows: ")+data.items.length+" / "+data.total),execNode(data.items));
-        }catch(error){if(token&&app.token===token)target.textContent=error.message;}
-        finally{details.disabled=false;}
-      });
-      proof.append(row,target);
+          const data=await api("/api/v1/report-explorer/snapshots/"+encodeURIComponent(sourceSelect.value)+"/entries?"+params);
+          if(!current())return;
+          target.replaceChildren(el("p",tr("البنود المصرّح بها: ","Authorized rows: ")+
+            (data.items.length?String(data.offset+1)+"–"+String(data.offset+data.items.length):"0")+
+            " / "+data.total),execNode(data.items));
+          for(const [label,next,enabled] of [[tr("السابق","Previous"),Math.max(0,offset-20),offset>0],
+            [tr("التالي","Next"),offset+20,offset+data.items.length<data.total]]){
+            const button=el("button",label,"btn btn-ghost");button.type="button";button.disabled=!enabled;
+            button.addEventListener("click",()=>void loadEvidence(next));target.append(button);
+          }
+        }catch(error){if(current())target.textContent=error.message;}
+      }
+      form.addEventListener("submit",event=>{event.preventDefault();void loadEvidence();});
+      form.addEventListener("change",()=>{++sequence;target.replaceChildren();});
+      focusEvidence=(currency,state)=>{
+        proof.open=true;
+        byId("exec_evidence_currency").value=currency;
+        byId("exec_evidence_state").value=state;
+        submit.focus();void loadEvidence();
+      };
+      proof.append(el("p",tr("هذه بنود نسخة واحدة ونطاق التصفية، وليست كل بنود التحليل عبر النسخ.",
+        "Rows are scoped to one snapshot and these filters, not every row of a multi-snapshot analysis."),"g8-note"),form,target);
+    }
+    for(const source of result.sources){
+      const row=el("p");row.append(el("code",source.report_id+" / v"+source.version+" / "+source.fingerprint));
+      proof.append(row);
     }
     card.append(proof);box.append(card);
   }
   async function runExecutive(event){
     event.preventDefault();
+    if(!app.executiveAccess?.can_run)return;
     const token=app.token, id=++executiveSequence;
     byId("execRun").disabled=true;
     executiveLast=null;empty("executiveOutput");warn("");
@@ -665,7 +723,7 @@
       if(!token||token!==app.token||id!==executiveSequence)return;
       executiveLast=result;renderExecutive(result);
     }catch(error){if(token&&token===app.token&&id===executiveSequence)warn(error.message,true);}
-    finally{if(id===executiveSequence)byId("execRun").disabled=false;}
+    finally{if(id===executiveSequence)byId("execRun").disabled=!app.executiveAccess?.can_run;}
   }
 
   function wire(){
