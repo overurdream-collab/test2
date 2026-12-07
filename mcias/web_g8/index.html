@@ -19,6 +19,7 @@
     </div>
     <div class="sidebar-category">الذكاء التحليلي • G8</div>
     <nav class="navigation" aria-label="أقسام التحليل">
+      <button type="button" class="nav-link" data-view="executive"><span class="nav-icon" aria-hidden="true">◆</span><span id="executiveNavigation">دعم القرار | Decision support</span></button>
       <button type="button" class="nav-link is-active" data-view="summary" aria-current="page"><span class="nav-icon">▦</span>الاتجاهات والمؤشرات</button>
       <button type="button" class="nav-link" data-view="signals"><span class="nav-icon">◎</span>إشارات تحتاج مراجعة</button>
       <button type="button" class="nav-link" data-view="scenario"><span class="nav-icon">◈</span>المحاكاة الافتراضية</button>
@@ -77,6 +78,24 @@
               <p class="g8-helper">يُستخدم الإدخال اليدوي فقط عند عدم توفر صلاحية عرض أرشيف G7، وتظل صلاحية المصدر مفروضة من الخادم.</p></div>
           </div>
           <div class="g8-source-foot"><span id="selectionCaption">لم يتم تحديد أي تقرير بعد.</span><span>الحد الأقصى 10,000 مطالبة للاختبار الهندسي</span></div>
+        </section>
+
+        <section id="view-executive" class="g8-view" hidden>
+          <div class="panel g8-executive">
+            <div class="panel-header">
+              <div><h2 id="executiveTitle">مركز دعم القرار</h2>
+              <p id="executiveDescription">احسب من تقارير G7 المحددة فقط. المخرجات للمراجعة ولا تغيّر أي مطالبة أو تغطية.</p></div>
+              <button class="btn btn-ghost" type="button" id="executiveLanguage" lang="en">English</button>
+            </div>
+            <form id="executiveForm">
+              <div class="g8-executive-field"><label id="execOperationLabel" for="execOperation">التحليل</label>
+                <select id="execOperation"></select></div>
+              <div id="execParameters" class="g8-executive-parameters"></div>
+              <p id="execHint" class="g8-helper"></p>
+              <button class="btn btn-primary" type="submit" id="execRun">احسب من المصادر المحددة</button>
+            </form>
+          </div>
+          <section id="executiveOutput" class="g8-result-slot" role="region" aria-live="polite" aria-label="Decision support results"></section>
         </section>
 
         <section id="view-summary" class="g8-view">

@@ -94,7 +94,15 @@ def test_seed_reset_wrong_confirmation_never_connects(monkeypatch):
     config=SeedConfig("postgresql://localhost/synthetic_e2e","development")
     with pytest.raises(ValueError): reset(config,"client")
 
-def test_middleware_returns_429_retry_after_and_ignores_forwarded_headers(database):
+def test_middleware_returns_429_retry_after_and_ignores_forwarded_headers(database, monkeypatch):
+    # The contract is 100 requests in one minute. Keep this integration
+    # test within one window even if the runner crosses a wall-clock minute.
+    from mcias import rate_limits
+    real_check_limits = rate_limits.check_limits
+    instant = datetime.now(timezone.utc)
+    monkeypatch.setattr(rate_limits, "check_limits",
+                        lambda db, authorization, client_ip: real_check_limits(
+                            db, authorization, client_ip, now=instant))
     def dependency():
         with Session(database) as db: yield db
     app.dependency_overrides[get_db]=dependency

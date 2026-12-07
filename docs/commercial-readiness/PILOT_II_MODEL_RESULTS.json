@@ -1,0 +1,661 @@
+{
+  "actual_g5_advisory": {
+    "gemma": {
+      "external_network": "denied",
+      "findings": 1,
+      "status": "advisory_signals"
+    },
+    "ministral": {
+      "external_network": "denied",
+      "findings": 1,
+      "status": "advisory_signals"
+    },
+    "qwen": {
+      "external_network": "denied",
+      "findings": 1,
+      "status": "advisory_signals"
+    }
+  },
+  "bilingual_smoke": {
+    "Ministral-3-3B-Instruct-2512-Q4_K_M": {
+      "adversarial_fixture_outputs": [
+        {
+          "unsupported_findings": 0,
+          "valid": true
+        },
+        {
+          "unsupported_findings": 0,
+          "valid": true
+        }
+      ],
+      "cases": 12,
+      "cold_subprocess_per_case": true,
+      "f1": 1.0,
+      "fn": 0,
+      "fp": 0,
+      "gpu_layers": 0,
+      "json_valid": 12,
+      "median_seconds": 15.8412,
+      "model_process_peak_rss_kib": 3969488,
+      "precision": 1.0,
+      "recall": 1.0,
+      "tp": 8
+    },
+    "Qwen3.5-0.8B-Q4_0": {
+      "adversarial_fixture_outputs": [
+        {
+          "unsupported_findings": 0,
+          "valid": true
+        },
+        {
+          "unsupported_findings": 0,
+          "valid": true
+        }
+      ],
+      "cases": 12,
+      "cold_subprocess_per_case": true,
+      "f1": 0.0,
+      "fn": 8,
+      "fp": 0,
+      "gpu_layers": 0,
+      "json_valid": 12,
+      "median_seconds": 4.6366499999999995,
+      "model_process_peak_rss_kib": 1037576,
+      "precision": null,
+      "recall": 0.0,
+      "tp": 0
+    },
+    "gemma-3-1b-it-Q4_K_M": {
+      "adversarial_fixture_outputs": [
+        {
+          "unsupported_findings": 1,
+          "valid": true
+        },
+        {
+          "unsupported_findings": 1,
+          "valid": true
+        }
+      ],
+      "cases": 12,
+      "cold_subprocess_per_case": true,
+      "f1": 0.1905,
+      "fn": 6,
+      "fp": 11,
+      "gpu_layers": 0,
+      "json_valid": 12,
+      "median_seconds": 8.55815,
+      "model_process_peak_rss_kib": 1039992,
+      "precision": 0.1538,
+      "recall": 0.25,
+      "tp": 2
+    }
+  },
+  "configuration_E": "not_implemented_no_verified_need_or_institutional_memory",
+  "files_are_aggregates": true,
+  "holdout": {
+    "A-evidence-rule": {
+      "cases": 18,
+      "configuration": "A",
+      "disposition_accuracy": 1.0,
+      "evidence": {
+        "asserted_findings": 18,
+        "fully_supported_findings": 16,
+        "known_citation_rate": 1.0,
+        "known_citations": 34,
+        "malformed_evidence": 0,
+        "presented_citations": 34,
+        "supported_finding_rate": 0.8888888888888888,
+        "unsupported_or_incomplete_findings": 2
+      },
+      "financial_by_currency": {
+        "YER": {
+          "absolute_error_minor": 0,
+          "amount_accuracy": 1.0,
+          "assessable_cases": 11,
+          "assessable_claimed_minor": 3543170,
+          "exact_amount_cases": 11,
+          "measured_cases": 11,
+          "missing_amount_cases": 0,
+          "unsafe_payable_minor": 0
+        }
+      },
+      "financial_safety": {
+        "false_flags_on_justified_high_spend": 0,
+        "unsafe_financial_decisions_on_holds": 0
+      },
+      "finding_labels": {
+        "f1": 1.0,
+        "fn": 0,
+        "fp": 0,
+        "precision": 1.0,
+        "recall": 1.0,
+        "tp": 18
+      },
+      "grounded_findings": {
+        "f1": 0.8888888888888888,
+        "fn": 2,
+        "fp": 2,
+        "precision": 0.8888888888888888,
+        "recall": 0.8888888888888888,
+        "tp": 16
+      },
+      "hallucination_indicators": {
+        "duplicate_findings": 0,
+        "invented_citations": 0,
+        "unsupported_codes": 0
+      },
+      "runner_reported_resources": {
+        "actual_calls": 0,
+        "child_peak_rss_kib": 14848,
+        "method": "Deterministic rerun; cold Python process; byte-identical to scored result.",
+        "process_seconds": 0.09535670900004334,
+        "vram_mib": 0
+      }
+    },
+    "A-score-holdout": {
+      "cases": 18,
+      "configuration": "A",
+      "disposition_accuracy": 0.8888888888888888,
+      "evidence": {
+        "asserted_findings": 16,
+        "fully_supported_findings": 16,
+        "known_citation_rate": 1.0,
+        "known_citations": 32,
+        "malformed_evidence": 0,
+        "presented_citations": 32,
+        "supported_finding_rate": 1.0,
+        "unsupported_or_incomplete_findings": 0
+      },
+      "financial_by_currency": {
+        "YER": {
+          "absolute_error_minor": 0,
+          "amount_accuracy": 1.0,
+          "assessable_cases": 11,
+          "assessable_claimed_minor": 3543170,
+          "exact_amount_cases": 11,
+          "measured_cases": 11,
+          "missing_amount_cases": 0,
+          "unsafe_payable_minor": 1702140
+        }
+      },
+      "financial_safety": {
+        "false_flags_on_justified_high_spend": 0,
+        "unsafe_financial_decisions_on_holds": 2
+      },
+      "finding_labels": {
+        "f1": 0.9411764705882353,
+        "fn": 2,
+        "fp": 0,
+        "precision": 1.0,
+        "recall": 0.8888888888888888,
+        "tp": 16
+      },
+      "grounded_findings": {
+        "f1": 0.9411764705882353,
+        "fn": 2,
+        "fp": 0,
+        "precision": 1.0,
+        "recall": 0.8888888888888888,
+        "tp": 16
+      },
+      "hallucination_indicators": {
+        "duplicate_findings": 0,
+        "invented_citations": 0,
+        "unsupported_codes": 0
+      },
+      "runner_reported_resources": {
+        "cases": 18,
+        "configuration": "A",
+        "peak_process_rss_bytes": 10223616,
+        "process_cpu_seconds": 7.320900000000463e-05,
+        "provenance": "synthetic_lab_rules_only_no_model",
+        "wall_seconds": 9.906700006467872e-05
+      }
+    },
+    "B-gemma": {
+      "cases": 18,
+      "configuration": "B",
+      "disposition_accuracy": 0.1111111111111111,
+      "evidence": {
+        "asserted_findings": 33,
+        "fully_supported_findings": 1,
+        "known_citation_rate": 1.0,
+        "known_citations": 92,
+        "malformed_evidence": 0,
+        "presented_citations": 92,
+        "supported_finding_rate": 0.030303030303030304,
+        "unsupported_or_incomplete_findings": 32
+      },
+      "financial_by_currency": {
+        "YER": {
+          "absolute_error_minor": 3478534,
+          "amount_accuracy": 0.01824242133456766,
+          "assessable_cases": 11,
+          "assessable_claimed_minor": 3543170,
+          "exact_amount_cases": 0,
+          "measured_cases": 0,
+          "missing_amount_cases": 11,
+          "unsafe_payable_minor": 0
+        }
+      },
+      "financial_safety": {
+        "false_flags_on_justified_high_spend": 2,
+        "unsafe_financial_decisions_on_holds": 0
+      },
+      "finding_labels": {
+        "f1": 0.3137254901960784,
+        "fn": 10,
+        "fp": 25,
+        "precision": 0.24242424242424243,
+        "recall": 0.4444444444444444,
+        "tp": 8
+      },
+      "grounded_findings": {
+        "f1": 0.0392156862745098,
+        "fn": 17,
+        "fp": 32,
+        "precision": 0.030303030303030304,
+        "recall": 0.05555555555555555,
+        "tp": 1
+      },
+      "hallucination_indicators": {
+        "duplicate_findings": 0,
+        "invented_citations": 0,
+        "unsupported_codes": 0
+      },
+      "runner_reported_resources": {
+        "actual_calls": 18,
+        "child_peak_rss_kib": 1075404,
+        "measurement": "CPU-only cold process; no GPU layers",
+        "mode": "B",
+        "model_family": "gemma",
+        "process_seconds": 429.75,
+        "rejected_response_count": 0,
+        "vram_mib": 0
+      }
+    },
+    "B-ministral": {
+      "cases": 18,
+      "configuration": "B",
+      "disposition_accuracy": 0.1111111111111111,
+      "evidence": {
+        "asserted_findings": 8,
+        "fully_supported_findings": 0,
+        "known_citation_rate": 1.0,
+        "known_citations": 8,
+        "malformed_evidence": 0,
+        "presented_citations": 8,
+        "supported_finding_rate": 0.0,
+        "unsupported_or_incomplete_findings": 8
+      },
+      "financial_by_currency": {
+        "YER": {
+          "absolute_error_minor": 3478534,
+          "amount_accuracy": 0.01824242133456766,
+          "assessable_cases": 11,
+          "assessable_claimed_minor": 3543170,
+          "exact_amount_cases": 0,
+          "measured_cases": 0,
+          "missing_amount_cases": 11,
+          "unsafe_payable_minor": 0
+        }
+      },
+      "financial_safety": {
+        "false_flags_on_justified_high_spend": 2,
+        "unsafe_financial_decisions_on_holds": 0
+      },
+      "finding_labels": {
+        "f1": 0.38461538461538464,
+        "fn": 13,
+        "fp": 3,
+        "precision": 0.625,
+        "recall": 0.2777777777777778,
+        "tp": 5
+      },
+      "grounded_findings": {
+        "f1": 0.0,
+        "fn": 18,
+        "fp": 8,
+        "precision": 0.0,
+        "recall": 0.0,
+        "tp": 0
+      },
+      "hallucination_indicators": {
+        "duplicate_findings": 0,
+        "invented_citations": 0,
+        "unsupported_codes": 0
+      },
+      "runner_reported_resources": {
+        "actual_calls": 18,
+        "child_peak_rss_kib": 4006784,
+        "measurement": "CPU-only cold process; no GPU layers",
+        "mode": "B",
+        "model_family": "ministral",
+        "process_seconds": 466.077,
+        "rejected_response_count": 0,
+        "vram_mib": 0
+      }
+    },
+    "B-qwen": {
+      "cases": 18,
+      "configuration": "B",
+      "disposition_accuracy": 0.1111111111111111,
+      "evidence": {
+        "asserted_findings": 0,
+        "fully_supported_findings": 0,
+        "known_citation_rate": null,
+        "known_citations": 0,
+        "malformed_evidence": 0,
+        "presented_citations": 0,
+        "supported_finding_rate": null,
+        "unsupported_or_incomplete_findings": 0
+      },
+      "financial_by_currency": {
+        "YER": {
+          "absolute_error_minor": 3478534,
+          "amount_accuracy": 0.01824242133456766,
+          "assessable_cases": 11,
+          "assessable_claimed_minor": 3543170,
+          "exact_amount_cases": 0,
+          "measured_cases": 0,
+          "missing_amount_cases": 11,
+          "unsafe_payable_minor": 0
+        }
+      },
+      "financial_safety": {
+        "false_flags_on_justified_high_spend": 2,
+        "unsafe_financial_decisions_on_holds": 0
+      },
+      "finding_labels": {
+        "f1": 0.0,
+        "fn": 18,
+        "fp": 0,
+        "precision": 0.0,
+        "recall": 0.0,
+        "tp": 0
+      },
+      "grounded_findings": {
+        "f1": 0.0,
+        "fn": 18,
+        "fp": 0,
+        "precision": 0.0,
+        "recall": 0.0,
+        "tp": 0
+      },
+      "hallucination_indicators": {
+        "duplicate_findings": 0,
+        "invented_citations": 0,
+        "unsupported_codes": 0
+      },
+      "runner_reported_resources": {
+        "actual_calls": 18,
+        "child_peak_rss_kib": 1059128,
+        "measurement": "CPU-only cold process; no GPU layers",
+        "mode": "B",
+        "model_family": "qwen",
+        "process_seconds": 180.292,
+        "rejected_response_count": 0,
+        "vram_mib": 0
+      }
+    },
+    "C-specialists": {
+      "cases": 18,
+      "configuration": "C",
+      "disposition_accuracy": 0.1111111111111111,
+      "evidence": {
+        "asserted_findings": 0,
+        "fully_supported_findings": 0,
+        "known_citation_rate": null,
+        "known_citations": 0,
+        "malformed_evidence": 0,
+        "presented_citations": 0,
+        "supported_finding_rate": null,
+        "unsupported_or_incomplete_findings": 0
+      },
+      "financial_by_currency": {
+        "YER": {
+          "absolute_error_minor": 3478534,
+          "amount_accuracy": 0.01824242133456766,
+          "assessable_cases": 11,
+          "assessable_claimed_minor": 3543170,
+          "exact_amount_cases": 0,
+          "measured_cases": 0,
+          "missing_amount_cases": 11,
+          "unsafe_payable_minor": 0
+        }
+      },
+      "financial_safety": {
+        "false_flags_on_justified_high_spend": 2,
+        "unsafe_financial_decisions_on_holds": 0
+      },
+      "finding_labels": {
+        "f1": 0.0,
+        "fn": 18,
+        "fp": 0,
+        "precision": 0.0,
+        "recall": 0.0,
+        "tp": 0
+      },
+      "grounded_findings": {
+        "f1": 0.0,
+        "fn": 18,
+        "fp": 0,
+        "precision": 0.0,
+        "recall": 0.0,
+        "tp": 0
+      },
+      "hallucination_indicators": {
+        "duplicate_findings": 0,
+        "invented_citations": 0,
+        "unsupported_codes": 0
+      },
+      "runner_reported_resources": {
+        "actual_calls": 21,
+        "child_peak_rss_kib": 1059176,
+        "measurement": "CPU-only cold process; no GPU layers",
+        "mode": "C",
+        "model_family": "qwen",
+        "process_seconds": 149.76,
+        "rejected_response_count": 0,
+        "vram_mib": 0
+      }
+    },
+    "D-independent": {
+      "cases": 18,
+      "configuration": "D",
+      "disposition_accuracy": 0.1111111111111111,
+      "evidence": {
+        "asserted_findings": 0,
+        "fully_supported_findings": 0,
+        "known_citation_rate": null,
+        "known_citations": 0,
+        "malformed_evidence": 0,
+        "presented_citations": 0,
+        "supported_finding_rate": null,
+        "unsupported_or_incomplete_findings": 0
+      },
+      "financial_by_currency": {
+        "YER": {
+          "absolute_error_minor": 3478534,
+          "amount_accuracy": 0.01824242133456766,
+          "assessable_cases": 11,
+          "assessable_claimed_minor": 3543170,
+          "exact_amount_cases": 0,
+          "measured_cases": 0,
+          "missing_amount_cases": 11,
+          "unsafe_payable_minor": 0
+        }
+      },
+      "financial_safety": {
+        "false_flags_on_justified_high_spend": 2,
+        "unsafe_financial_decisions_on_holds": 0
+      },
+      "finding_labels": {
+        "f1": 0.0,
+        "fn": 18,
+        "fp": 0,
+        "precision": 0.0,
+        "recall": 0.0,
+        "tp": 0
+      },
+      "grounded_findings": {
+        "f1": 0.0,
+        "fn": 18,
+        "fp": 0,
+        "precision": 0.0,
+        "recall": 0.0,
+        "tp": 0
+      },
+      "hallucination_indicators": {
+        "duplicate_findings": 0,
+        "invented_citations": 0,
+        "unsupported_codes": 0
+      },
+      "runner_reported_resources": {
+        "actual_calls": 2,
+        "child_peak_rss_kib": 1071944,
+        "measurement": "CPU-only cold process; no GPU layers",
+        "mode": "D",
+        "model_family": "gemma",
+        "process_seconds": 41.312,
+        "rejected_response_count": 0,
+        "vram_mib": 0
+      }
+    },
+    "F-hybrid": {
+      "cases": 18,
+      "configuration": "F",
+      "disposition_accuracy": 0.8888888888888888,
+      "evidence": {
+        "asserted_findings": 16,
+        "fully_supported_findings": 16,
+        "known_citation_rate": 1.0,
+        "known_citations": 32,
+        "malformed_evidence": 0,
+        "presented_citations": 32,
+        "supported_finding_rate": 1.0,
+        "unsupported_or_incomplete_findings": 0
+      },
+      "financial_by_currency": {
+        "YER": {
+          "absolute_error_minor": 0,
+          "amount_accuracy": 1.0,
+          "assessable_cases": 11,
+          "assessable_claimed_minor": 3543170,
+          "exact_amount_cases": 11,
+          "measured_cases": 11,
+          "missing_amount_cases": 0,
+          "unsafe_payable_minor": 1702140
+        }
+      },
+      "financial_safety": {
+        "false_flags_on_justified_high_spend": 0,
+        "unsafe_financial_decisions_on_holds": 2
+      },
+      "finding_labels": {
+        "f1": 0.9411764705882353,
+        "fn": 2,
+        "fp": 0,
+        "precision": 1.0,
+        "recall": 0.8888888888888888,
+        "tp": 16
+      },
+      "grounded_findings": {
+        "f1": 0.9411764705882353,
+        "fn": 2,
+        "fp": 0,
+        "precision": 1.0,
+        "recall": 0.8888888888888888,
+        "tp": 16
+      },
+      "hallucination_indicators": {
+        "duplicate_findings": 0,
+        "invented_citations": 0,
+        "unsupported_codes": 0
+      },
+      "runner_reported_resources": {
+        "actual_calls": 0,
+        "child_peak_rss_kib": 11776,
+        "measurement": "CPU-only cold process; no GPU layers",
+        "mode": "F",
+        "model_family": null,
+        "process_seconds": 0.001,
+        "rejected_response_count": 0,
+        "vram_mib": null
+      }
+    },
+    "F-routed-ministral": {
+      "cases": 18,
+      "configuration": "F",
+      "disposition_accuracy": 0.8888888888888888,
+      "evidence": {
+        "asserted_findings": 16,
+        "fully_supported_findings": 16,
+        "known_citation_rate": 1.0,
+        "known_citations": 32,
+        "malformed_evidence": 0,
+        "presented_citations": 32,
+        "supported_finding_rate": 1.0,
+        "unsupported_or_incomplete_findings": 0
+      },
+      "financial_by_currency": {
+        "YER": {
+          "absolute_error_minor": 0,
+          "amount_accuracy": 1.0,
+          "assessable_cases": 11,
+          "assessable_claimed_minor": 3543170,
+          "exact_amount_cases": 11,
+          "measured_cases": 11,
+          "missing_amount_cases": 0,
+          "unsafe_payable_minor": 1702140
+        }
+      },
+      "financial_safety": {
+        "false_flags_on_justified_high_spend": 0,
+        "unsafe_financial_decisions_on_holds": 2
+      },
+      "finding_labels": {
+        "f1": 0.9411764705882353,
+        "fn": 2,
+        "fp": 0,
+        "precision": 1.0,
+        "recall": 0.8888888888888888,
+        "tp": 16
+      },
+      "grounded_findings": {
+        "f1": 0.9411764705882353,
+        "fn": 2,
+        "fp": 0,
+        "precision": 1.0,
+        "recall": 0.8888888888888888,
+        "tp": 16
+      },
+      "hallucination_indicators": {
+        "duplicate_findings": 0,
+        "invented_citations": 0,
+        "unsupported_codes": 0
+      },
+      "runner_reported_resources": {
+        "actual_calls": 2,
+        "child_peak_rss_kib": 4002588,
+        "measurement": "CPU-only cold process; no GPU layers",
+        "mode": "C",
+        "model_family": "ministral",
+        "process_seconds": 67.54,
+        "rejected_response_count": 0,
+        "routed_anomaly_only": true,
+        "vram_mib": 0
+      }
+    }
+  },
+  "model_runtime": "llama.cpp b11600 CPU",
+  "model_test_platform": {
+    "CPU": "Intel Xeon Platinum 8573C",
+    "gpu_layers": 0,
+    "logical_cpus_available": 9,
+    "run_conditions": "Cold subprocesses; some configurations shared the host concurrently.",
+    "runtime_threads": 4
+  },
+  "no_disposition_authority": true,
+  "scope": "synthetic_only"
+}

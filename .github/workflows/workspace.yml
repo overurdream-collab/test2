@@ -39,7 +39,7 @@ permissions:
   contents: read
 jobs:
   browser-and-contracts:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     services:
       postgres:
         image: postgres:16
@@ -88,6 +88,16 @@ jobs:
           export MCIAS_SEED_TEST_DATABASE_URL=postgresql+psycopg://mcias_ci:synthetic_ci_password_only@localhost:5432/mcias_seed_checks_e2e
           MCIAS_E2E_DATABASE_URL="$MCIAS_SEED_TEST_DATABASE_URL" python -m mcias.seed --output .e2e-output/seed-check.json
           python -m pytest tests/seed -q
+      - name: Match pg_dump and pg_restore to PostgreSQL 16
+        run: |
+          set -eu
+          if [ ! -x /usr/lib/postgresql/16/bin/pg_restore ]; then
+            sudo apt-get update
+            sudo apt-get install -y --no-install-recommends postgresql-client-16
+          fi
+          /usr/lib/postgresql/16/bin/pg_dump --version
+          /usr/lib/postgresql/16/bin/pg_restore --version
+          echo "/usr/lib/postgresql/16/bin" >> "$GITHUB_PATH"
       - name: Full combined regression on fresh PostgreSQL
         env:
           MCIAS_TEST_DATABASE_URL: postgresql+psycopg://mcias_ci:synthetic_ci_password_only@localhost:5432/mcias_ci_e2e

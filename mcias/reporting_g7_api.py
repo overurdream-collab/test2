@@ -65,8 +65,12 @@ def dashboard(report_id: str, authorization: str | None = Header(default=None),
 def download_excel(report_id: str, include_originals: bool = Query(False),
                    lang: Literal["ar", "en"] = Query("ar"),
                    authorization: str | None = Header(default=None),
-                   db: Session = Depends(get_db)):
+                   db: Session = Depends(get_db),
+                   include_review_register: bool = Query(False)):
     actor = _actor(db, authorization, "reports.export")
+    if include_review_register is True:
+        require_organization(db, actor, actor.organization_id, "reports.read")
+        require_organization(db, actor, actor.organization_id, "reports.details.read")
     report = _report(db, actor, report_id)
     if include_originals:
         require_organization(db, actor, actor.organization_id, "reports.originals.export")
@@ -75,7 +79,8 @@ def download_excel(report_id: str, include_originals: bool = Query(False),
             # No guessed field permissions: unregistered names fail closed.
             require_sensitive_field(db, actor, actor.organization_id, field)
     try:
-        data = render_xlsx(report, include_originals=include_originals, language=lang)
+        data = render_xlsx(report, include_originals=include_originals, language=lang,
+                           include_review_register=include_review_register is True)
     except ReportBlocked as exc:
         raise HTTPException(409, str(exc)) from exc
     return StreamingResponse(BytesIO(data),

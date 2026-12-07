@@ -11,8 +11,10 @@
   };
   const reasonLabels = {
     awaiting_verified_approval:"بانتظار اعتماد موثّق",
+    unresolved_reaudit_lineage:"الاعتراض السابق لم يُربط بإعادة التدقيق",
     open_objection:"اعتراض مفتوح",unverified_calculation_hold:"حساب غير موثّق",
-    financial_reconciliation_hold:"اختلاف في المطابقة المالية"
+    financial_reconciliation_hold:"اختلاف في المطابقة المالية",
+    policy_rounding_review_required:"فرق تقريب وفق السياسة؛ يحتاج مراجعة"
   };
   const actionLabels = {
     propose:"اقتراح",approve:"اعتماد",hold:"تعليق",reject:"رفض",object:"اعتراض",
@@ -59,7 +61,7 @@
     $("logoutButton").hidden=true;
     $("connectionIndicator").classList.remove("connected");
     $("connectionIndicator").lastChild.textContent="غير متصل";
-    $("pdfButton").disabled=true;$("excelButton").disabled=true;
+    $("pdfButton").disabled=true;$("excelButton").disabled=true;$("reviewRegister").checked=false;
     clear($("currencyCards"));clear($("claimsRows"));clear($("archiveList"));
     clear($("statementResult"));$("beneficiaryToken").value="";
     $("password").value="";$("mfaCode").value="";
@@ -255,6 +257,10 @@
     appendLine(dl,"الحالة",row.state==="approved"?"معتمدة":"معلّقة",true);
     appendLine(dl,"سبب التعليق",reasonLabels[row.hold_reason]||"—",true);
     appendLine(dl,"مبلغ المطالبة",money(row.claimed)+" "+row.currency);
+    if(row.precision_review){
+      appendLine(dl,"المبلغ كما استُورد",row.precision_review.source_claimed+" "+row.currency);
+      appendLine(dl,"المبلغ بعد تقريب G5 (غير معتمد للصرف)",row.precision_review.policy_claimed+" "+row.currency);
+    }
     appendLine(dl,"المستحق المعتمد",money(row.payable)+" "+row.currency);
     appendLine(dl,"بصمة مرجع التدقيق",row.audit_snapshot_id||"غير متاح");
     appendLine(dl,"مرجع الحوكمة",row.governance_case_id||"غير متاح");
@@ -281,7 +287,8 @@
     const btn=kind==="pdf"?$("pdfButton"):$("excelButton");
     busy(btn,true);
     try {
-      const suffix=kind==="pdf"?"/pdf?lang=ar":"/excel?lang=ar";
+      const suffix=kind==="pdf"?"/pdf?lang=ar":"/excel?lang=ar"+
+        ($("reviewRegister").checked?"&include_review_register=true":"");
       const blob=await api("/api/v1/reports/snapshots/"+
         encodeURIComponent(state.current.id)+suffix,{binary:true});
       const objectUrl=URL.createObjectURL(blob);

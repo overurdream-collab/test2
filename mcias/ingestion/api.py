@@ -81,7 +81,7 @@ def job_quarantine(job_id: str, authorization: str | None = Header(default=None)
         raise HTTPException(404, "job not found")
     require_organization(db, user, job.organization_id, "ingestion.read")
     items = db.scalars(select(QuarantineItem).where(QuarantineItem.job_id == job.id)).all()
-    return {"job_id": job.id, "items": [{"reason": x.reason, "locator": x.locator} for x in items]}
+    return {"job_id": job.id, "items": [{"id": x.id, "reason": x.reason, "locator": x.locator} for x in items]}
 
 @router.get("/jobs/{job_id}/records")
 def job_records(job_id: str, limit: int = 100, offset: int = 0, authorization: str | None = Header(default=None), db: Session = Depends(get_db)):

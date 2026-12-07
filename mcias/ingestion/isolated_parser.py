@@ -7,23 +7,14 @@ class ParserTimeout(RuntimeError):
 
 def _run(kind, data, output):
     try:
-        if kind == "pdf":
-            from mcias.ingestion.parsers.pdf_parser import parse
-        elif kind == "xlsx":
-            from mcias.ingestion.parsers.excel_parser import parse
-        elif kind == "csv":
-            from mcias.ingestion.parsers.csv_parser import parse
-        elif kind == "image":
-            from mcias.ingestion.parsers.image_parser import parse
-        else:
-            raise ValueError("unsupported format")
+        from mcias.ingestion.reader_agent import read_identified
         try:
             import resource
             resource.setrlimit(resource.RLIMIT_AS, (1024 * 1024 * 1024, 1024 * 1024 * 1024))
             resource.setrlimit(resource.RLIMIT_CPU, (25, 26))
         except (ImportError, OSError, ValueError):
             pass
-        result = parse(data)
+        result = read_identified(kind, data)
         output.put(("ok", result))
     except Exception as exc:
         output.put(("error", type(exc).__name__))

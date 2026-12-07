@@ -1,7 +1,7 @@
 """G8 authenticated intelligence & Analysis Studio APIs. Nothing here settles a claim."""
 from typing import Literal
 from fastapi import APIRouter, Depends, Header, HTTPException, Query
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
@@ -10,6 +10,7 @@ from mcias.config import Settings
 from sqlalchemy import create_engine
 from mcias.auth import resolve_user
 from mcias.tenant import require_organization
+from mcias.policy import has_permission
 from mcias.models_g8 import AnalysisTaskVersion, AnalysisTaskEvent, AnalysisRun
 from mcias.intelligence_review_g8 import add_review, reviews_summary
 from mcias.intelligence_g8 import IntelligenceBlocked, SOURCE, DIMENSIONS, INDICATORS
@@ -208,3 +209,43 @@ def signal_review_summary(run_id: str, authorization: str | None = Header(defaul
                           db: Session = Depends(get_db)):
     actor = _actor(db, authorization, "intelligence.read")
     return _execute(db, lambda: reviews_summary(db, actor, run_id))
+
+
+class ExecutiveRequest(BaseModel):
+    """Input envelope only; operation handlers enforce their own closed schemas."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    operation: Literal["spend", "drivers", "providers", "signals", "scenario",
+                       "forecast", "query", "ask"]
+    report_ids: list[str] = Field(min_length=1, max_length=12)
+    parameters: dict = Field(default_factory=dict, max_length=12)
+
+
+@router.get("/executive/access")
+def executive_access(authorization: str | None = Header(default=None),
+                     db: Session = Depends(get_db)):
+    """Present effective capabilities without listing or granting role assignments."""
+    actor = _actor(db, authorization, "intelligence.read")
+    can_run = all(has_permission(db, actor, permission)
+                  for permission in ("intelligence.run", "reports.read"))
+    return {"can_run": can_run, "can_read_evidence": (
+        can_run and has_permission(db, actor, "reports.details.read"))}
+
+
+@router.post("/executive")
+def executive_analysis(body: ExecutiveRequest,
+                       authorization: str | None = Header(default=None),
+                       db: Session = Depends(get_db)):
+    """Review-only dashboard on existing G7 authority; no policy or financial writes."""
+    actor = _actor(db, authorization, "intelligence.read")
+    # The existing endpoint for persisted analysis requires both permissions.
+    for permission in ("intelligence.run", "reports.read"):
+        require_organization(db, actor, actor.organization_id, permission)
+    # Arbitrary combinations of aggregate filters can reveal small cohorts
+    # by differencing. The claim floor is not an anonymity guarantee.
+    if body.operation != "spend":
+        require_organization(db, actor, actor.organization_id, "reports.details.read")
+    from mcias.intelligence_executive_gateway_g8 import execute
+    return _execute(db, lambda: execute(db, actor, body.operation, body.report_ids,
+                                        body.parameters))

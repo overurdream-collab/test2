@@ -139,6 +139,120 @@ async function fetchPanel(ctx, target, path, render) {
       );
   }
 }
+const importFields = {
+  claim_reference: ["مرجع المطالبة", "Claim reference"],
+  beneficiary_token: ["معرّف المستفيد", "Beneficiary token"],
+  provider_code: ["رمز المزوّد", "Provider code"],
+  service_code: ["رمز الخدمة", "Service code"],
+  service_date: ["تاريخ الخدمة (YYYY-MM-DD)", "Service date (YYYY-MM-DD)"],
+  claimed_amount: ["المبلغ المطالب به", "Claimed amount"],
+  currency: ["رمز العملة", "Currency code"],
+};
+
+function mappedXlsxForm(ctx) {
+  const card = panel(
+    L("مطابقة أعمدة Excel", "Map Excel columns"),
+    L("طابق كل حقل بعمود مختلف من كل ورقة. لا يضيف النظام عملة أو تاريخاً افتراضياً.",
+      "Choose a distinct source column for every field on each worksheet. No currency or date is inferred."),
+  );
+  const loadForm = el("form");
+  const doc = field("document_id", L("المستند", "Document ID"), { pattern: idPattern, maxLength: 36 });
+  const load = el("button", L("عرض أعمدة Excel", "Load Excel columns"), "button");
+  load.type = "submit";
+  load.disabled = ctx.demo;
+  const result = el("div");
+  result.setAttribute("aria-live", "polite");
+  loadForm.append(doc.wrap, load);
+  card.append(loadForm, result);
+  doc.input.addEventListener("input", () => result.replaceChildren());
+  loadForm.addEventListener("submit", async (ev) => {
+    ev.preventDefault();
+    if (ctx.demo || !loadForm.reportValidity() || load.disabled) return;
+    load.disabled = true;
+    result.replaceChildren(loading());
+    const documentId = doc.input.value;
+    try {
+      const base = "/api/v1/claims/batches/from-document/" + safeId(documentId);
+      const source = await ctx.api.request(base + "/xlsx-columns");
+      if (documentId !== doc.input.value) return;
+      const form = el("form");
+      const groups = source.worksheets.map((sheet) => {
+        const group = el("fieldset");
+        group.append(el("legend", L("ورقة ", "Worksheet ") + sheet.index));
+        const grid = el("div", null, "form-grid");
+        const options = [["", L("اختر العمود", "Choose a column")],
+          ...sheet.columns.map((header) => [header, header])];
+        const inputs = Object.fromEntries(source.required_fields.map((key) => {
+          const component = field(sheet.index + "_" + key, L(...importFields[key]), { options });
+          grid.append(component.wrap);
+          return [key, component.input];
+        }));
+        group.append(grid);
+        form.append(group);
+        return [String(sheet.index), inputs];
+      });
+      const save = el("button", L("تثبيت المطابقة وتجهيز دفعة", "Confirm mapping and stage batch"), "button primary");
+      save.type = "submit";
+      const status = el("div");
+      form.append(save, status);
+      result.replaceChildren(form);
+      form.addEventListener("submit", async (event) => {
+        event.preventDefault();
+        if (!form.reportValidity() || save.disabled || documentId !== doc.input.value) return;
+        const worksheets = Object.fromEntries(groups.map(([index, inputs]) => [
+          index, Object.fromEntries(Object.entries(inputs).map(([k, item]) => [k, item.value])),
+        ]));
+        if (Object.values(worksheets).some((cols) => new Set(Object.values(cols)).size !== Object.keys(cols).length)) {
+          status.replaceChildren(el("p", L("اختر عموداً مختلفاً لكل حقل.", "Choose a distinct column for every field."), "auth-note"));
+          return;
+        }
+        save.disabled = true;
+        try {
+          const batch = await ctx.api.request(base + "/mapped-xlsx", {
+            method: "POST", body: { job_id: source.job_id, worksheets },
+          });
+          status.replaceChildren(details(batch));
+          if (allowed(ctx, "claims.read")) {
+            status.append(button(L("فحص سطور الدفعة", "Inspect batch lines"), () => void batchDetail(ctx, batch.id)));
+          }
+        } catch (err) {
+          if (err.name !== "AbortError") status.replaceChildren(errorState(err));
+        } finally {
+          save.disabled = false;
+        }
+      });
+    } catch (err) {
+      if (err.name !== "AbortError") result.replaceChildren(errorState(err));
+    } finally {
+      load.disabled = ctx.demo;
+    }
+  });
+  return card;
+}
+
+function showImportLineChecks(ctx, target, batchId, offset = 0) {
+  return fetchPanel(ctx, target, "/api/v1/claims/batches/" + safeId(batchId)
+    + "/line-checks?limit=25&offset=" + offset, (data) => {
+    const descriptions = {
+      missing_required: ["حقول مطلوبة ناقصة", "Missing required fields"],
+      invalid_record: ["سجل غير صالح", "Invalid record"],
+      invalid_identifier: ["معرّف غير صالح", "Invalid identifier"],
+      invalid_currency: ["رمز العملة غير صالح", "Invalid currency code"],
+      invalid_date: ["التاريخ يجب أن يكون YYYY-MM-DD", "Date must use YYYY-MM-DD"],
+      invalid_amount: ["المبلغ غير صالح", "Invalid amount"],
+      amount_range_or_precision: ["المبلغ خارج النطاق أو الدقة", "Amount out of range or precision"],
+    };
+    const rows = data.rows.map((row) => ({
+      sheet: row.locator.kind === "sheet" ? row.locator.index : null,
+      row: row.locator.row ?? (row.locator.kind === "row" ? row.locator.index : null),
+      status: row.valid ? L("صالح", "Valid") : L("بحاجة إلى تصحيح المصدر", "Source correction required"),
+      reason: row.valid ? null : (descriptions[row.code] ? L(...descriptions[row.code]) : row.reason),
+      fields: (row.fields || []).map((key) => importFields[key] ? L(...importFields[key]) : key).join("، "),
+    }));
+    table(target, rows, { offset, hasMore: offset + data.rows.length < data.record_count,
+      onPage: (newOffset) => void showImportLineChecks(ctx, target, batchId, newOffset) });
+  });
+}
 function operation(
   ctx,
   title,
@@ -1169,7 +1283,36 @@ function catalog(ctx) {
     card.append(form);
     root.append(card);
   }
+  if (["ingestion", "batches"].includes(kind) && allowed(ctx, "claims.import")) {
+    const template = panel(
+      L("قالب المطالبات الفارغ", "Blank claims template"),
+      L("حافظ على أسماء الأعمدة. أدخل التاريخ YYYY-MM-DD ورمز العملة من 3 أحرف كبيرة. اكتب المعرّفات كنص والمبلغ دون فواصل الآلاف أو صيغ Excel. لا تدخل أسماء المرضى.",
+        "Keep the column headers. Enter YYYY-MM-DD dates and a three-letter uppercase currency. Enter identifiers as text and amounts without group separators or formulas. Do not enter patient names."),
+      "claims",
+    );
+    const download = el("button", L("تنزيل القالب Excel", "Download Excel template"), "button secondary");
+    download.type = "button";
+    download.disabled = ctx.demo;
+    const output = el("div");
+    output.setAttribute("aria-live", "polite");
+    download.addEventListener("click", async () => {
+      if (download.disabled) return;
+      download.disabled = true;
+      output.replaceChildren();
+      try {
+        await ctx.api.download("/api/v1/claims/templates/claims.xlsx?lang=" + L("ar", "en"),
+          "MCIAS-Claims-Template.xlsx");
+      } catch (err) {
+        if (err.name !== "AbortError") output.replaceChildren(errorState(err));
+      } finally {
+        download.disabled = ctx.demo;
+      }
+    });
+    template.append(download, output);
+    root.append(template);
+  }
   if (kind === "batches" && allowed(ctx, "claims.import")) {
+    if (allowed(ctx, "ingestion.read")) root.append(mappedXlsxForm(ctx));
     root.append(
       operation(
         ctx,
@@ -1318,7 +1461,9 @@ async function batchDetail(ctx, id, offset = 0) {
     target,
     "/api/v1/claims/batches/" + safeId(id),
     (meta) => {
-      target.append(details(meta));
+      const checks = el("div");
+      target.append(details(meta), button(L("فحص السطور", "Check source lines"),
+        () => void showImportLineChecks(ctx, checks, id)), checks);
       const rows = el("div");
       target.append(rows);
       void fetchPanel(

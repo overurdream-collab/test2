@@ -2,8 +2,9 @@
 /* MCIAS G8: same-origin, no patient details, no persistent auth tokens. */
 (() => {
   const byId = name => document.getElementById(name);
-  const app = {token:null, view:"summary", tasks:[], reports:[]};
+  const app = {token:null, executiveAccess:null, view:"summary", tasks:[], reports:[]};
   const names = {
+    executive:["مركز دعم القرار","تحليلات مالية موثقة من تقارير G7؛ النتائج لا تقرر الدفع أو التغطية."],
     summary:["التحليل التاريخي للمطالبات","مؤشرات وصفية قابلة للتتبع إلى نسخ التقارير المالية."],
     signals:["إشارات للمراجعة","نتائج احتمالية تحتاج تدقيقاً بشرياً ولا تعني احتيالاً."],
     scenario:["المحاكاة الافتراضية","افتراضات تحليلية لا تعدّل السقوف أو الخصومات أو المطالبات."],
@@ -34,13 +35,13 @@
   }
   function brief(s,count=20){s=String(s||"—");return s.length>count?s.slice(0,count)+"…":s;}
   async function api(path, data, method="GET") {
-    const headers={"Accept":"application/json"};
-    if(app.token) headers.Authorization="Bearer "+app.token;
+    const headers={"Accept":"application/json"}, token=app.token;
+    if(token) headers.Authorization="Bearer "+token;
     if(data!==undefined)headers["Content-Type"]="application/json";
     const response=await fetch(path,{method,headers,
       body:data===undefined?undefined:JSON.stringify(data),
       cache:"no-store",credentials:"omit",referrerPolicy:"no-referrer"});
-    if(response.status===401 && app.token) {
+    if(response.status===401 && token && app.token===token) {
       authReset();throw new Error("انتهت الجلسة. يرجى تسجيل الدخول من جديد.");
     }
     if(!response.ok) {
@@ -59,13 +60,15 @@
     return response.status===204?null:response.json();
   }
   function authReset() {
-    app.token=null;app.tasks=[];app.reports=[];
+    app.token=null;app.executiveAccess=null;app.tasks=[];app.reports=[];
+    resetExecutive();
+    updateExecutiveLanguage();
     byId("workArea").hidden=true;byId("loginSection").hidden=false;
     byId("logout").hidden=true;
     byId("g8Connected").classList.remove("connected");
     byId("connectionText").textContent="غير متصل";
     byId("password").value="";byId("otp").value="";
-    empty("summaryOutput");empty("signalsOutput");empty("simulationOutput");empty("taskList");
+    empty("summaryOutput");empty("signalsOutput");empty("simulationOutput");empty("taskList");empty("executiveOutput");
     byId("manualSources").value="";
   }
   async function login(event){
@@ -82,7 +85,7 @@
       byId("g8Connected").classList.add("connected");
       byId("connectionText").textContent="جلسة نشطة";
       byId("password").value="";byId("otp").value="";
-      await Promise.all([loadReports(),loadTasks()]);
+      await Promise.all([loadReports(),loadTasks(),loadExecutiveAccess()]);
     }catch(error){warn(error.message,true);}
     finally{button.disabled=false;}
   }
@@ -100,6 +103,7 @@
     byId("currentDescription").textContent=names[view][1];
     warn("");
     if(view==="studio")void loadTasks();
+    if(view==="executive") updateExecutiveLanguage();
   }
   function selectedReports() {
     const manual=value("manualSources");
@@ -372,6 +376,356 @@
       await loadTasks();
     }catch(error){warn(error.message,true);}
   }
+  let executiveLocale="ar", executiveSequence=0, executiveLast=null;
+  const operations={
+    spend:["الإنفاق حسب العملة","Spending by currency"],
+    drivers:["تفكيك تغير الإنفاق","Spending change drivers"],
+    providers:["بطاقة مقدمي الخدمات","Provider scorecards"],
+    signals:["إشارات للمراجعة","Review signals"],
+    scenario:["اختبار أثر تخفيض المستحق","Payable reduction scenario"],
+    forecast:["التنبؤ بالإنفاق","Spending forecast"],
+    query:["التحليل المخصص","Custom analysis"],
+    ask:["اسأل MCIAS","Ask MCIAS"]
+  };
+  const execLabels={
+    currency:["العملة","Currency"],claimed:["المبالغ المطالب بها","Claimed"],
+    approved_payable:["المستحق المعتمد (ليس مدفوعاً)","Approved payable (not paid)"],
+    payable:["المستحق المعتمد","Approved payable"],deductions:["الخصومات المعتمدة","Approved deductions"],
+    approved_deductions:["الخصومات المعتمدة","Approved deductions"],held_claimed:["المبالغ المعلقة","Held claimed"],
+    claimed_total:["إجمالي المطالبات","Total claimed"],paid:["المبالغ المدفوعة","Paid amounts"],
+    recovered:["المبالغ المستردة فعلياً","Actual recoveries"],budget:["الميزانية","Budget"],
+    potential_recovery:["استرداد محتمل","Potential recovery"],
+    count:["العدد","Count"],approved_count:["معتمدة","Approved"],held_count:["معلقة","Held"],
+    source:["المصدر","Source"],groups:["المجموعات","Groups"],by_currency:["حسب العملة","By currency"],
+    provider:["مقدم الخدمة","Provider"],service:["الخدمة","Service"],month:["الشهر","Month"],
+    findings:["إشارات تحتاج مراجعة","Review signals"],explanations:["التفسيرات","Explanations"],
+    limits:["حدود التحليل","Analysis limits"],unavailable:["بيانات غير متاحة","Unavailable data"],
+    status:["الحالة","Status"],evidence:["الأدلة","Evidence"],reason:["السبب","Reason"],
+    forecast:["التوقع","Forecast"],baseline:["خط المقارنة","Baseline"],current:["الفترة الحالية","Current period"],
+    amount:["المبلغ","Amount"],savings:["توفير افتراضي","Hypothetical savings"],
+    uncertainty:["عدم اليقين","Uncertainty"],assumptions:["الافتراضات","Assumptions"],
+    result:["النتيجة","Result"],answer:["الإجابة","Answer"],
+    engine:["نسخة المحرك","Engine version"],money_basis:["أساس القيم","Amount basis"],
+    financial_writeback:["تعديل السجلات المالية","Financial write-back"],
+    institutional_acceptance:["اعتماد مؤسسي","Institutional acceptance"],
+    privacy_basis:["ضابط عرض المجموعات","Group disclosure control"],
+    privacy_suppressed:["محجوب","Suppressed"],definitions:["تعريف المؤشرات","Metric definitions"],
+    actual_disbursements:["مدفوعات فعلية","Actual disbursements"],
+    actual_recoveries:["استردادات فعلية","Actual recoveries"],
+    potential_recoveries:["استردادات محتملة","Potential recoveries"],
+    confirmed_violation_amount:["قيمة المخالفات المؤكدة","Confirmed violation amount"],
+    cards:["بطاقات التقييم الوصفية","Descriptive scorecards"],
+    suppressed_group_count:["عدد المجموعات المحجوبة","Suppressed group count"],
+    mean_approved_payable:["متوسط المستحق المعتمد","Average approved payable"],
+    hold_rate_share:["حصة المطالبات المعلقة","Share of held claims"],
+    affected_claim_count:["عدد المطالبات المتأثرة","Affected claims"],
+    distinct_affected_beneficiaries:["عدد المستفيدين المتأثرين","Affected beneficiaries"],
+    care_access:["الوصول للرعاية","Access to care"],risks:["المخاطر","Risks"],
+    alternatives:["البدائل","Alternatives"],
+    change:["فرق الفترتين","Change between periods"],effects:["عوامل الفرق","Drivers of change"],
+    approved_claim_volume:["حجم المطالبات المعتمدة","Approved claim volume"],
+    service_mix:["مزيج الخدمات","Service mix"],
+    effective_payable_per_claim:["المستحق الفعلي لكل مطالبة","Effective payable per claim"],
+    unmatched_service_spend:["خدمات غير قابلة للمقارنة","Non-comparable services"],
+    enrollment:["تغير أعداد الملتحقين","Enrolment change"],
+    limitations:["حدود النتيجة","Limitations"],
+    numeric_answer:["الإجابة الرقمية","Numerical answer"],
+    local_model_invoked:["تشغيل نموذج محلي","Local model invoked"],
+    claim_id:["معرّف المطالبة","Claim ID"],
+    scenario:["السيناريو","Scenario"], mode:["النمط","Mode"],
+    model:["النموذج الإحصائي","Statistical model"],next_month:["الشهر القادم","Next month"],
+    next_month_estimate:["القيمة المتوقعة للشهر القادم","Next month's estimate"],
+    next_month_interval:["نطاق تجريبي للشهر القادم","Empirical range, next month"],
+    annual:["توقع 12 شهراً","12-month forecast"],holdout:["الاختبار الزمني المحجوب","Temporal holdout"],
+    hypothetical_difference:["فرق افتراضي","Hypothetical difference"],
+    baseline_payable:["المستحق الأساسي","Baseline payable"],hypothetical_payable:["المستحق بعد الافتراض","Hypothetical payable"]
+  };
+  const tr=(ar,en)=>executiveLocale==="ar"?ar:en;
+  function execName(key){
+    const match=execLabels[key];
+    return match?tr(...match):String(key).replaceAll("_"," ");
+  }
+  const execValues={
+    frozen_g7:["تقارير G7 المجمدة","Frozen G7 reports"],
+    claim_count_floor_not_person_anonymity:["حد لعدد المطالبات، وليس ضمان إخفاء هوية الأشخاص","Claim-count floor, not person anonymity"],
+    all_frozen_claims_including_held:["جميع المطالبات في التقارير بما فيها المعلقة","All frozen claims, including holds"],
+    eligible_approved_g7_amount_not_disbursement:["مستحق G7 المعتمد وليس مبلغاً مدفوعاً","G7 approved amount, not disbursement"],
+    g7_approved_ledger_not_recovery_or_confirmed_violation:["خصم مثبت في G7، لا يعني استرداداً أو مخالفة مؤكدة","G7 deduction; not a recovery or confirmed violation"],
+    insufficient_evidence:["الأدلة غير كافية","Insufficient evidence"],
+    not_evaluated:["لم يُقيَّم","Not evaluated"],
+    service_payable_reduction_proxy:["تخفيض افتراضي لمستحقات خدمات محددة","Hypothetical reduction for selected services"]
+  };
+  function execVal(value){
+    if(value===null)return tr("غير متاح / محجوب","Unavailable / withheld");
+    if(value===true)return tr("نعم","Yes");
+    if(value===false)return tr("لا","No");
+    if(value==="review_only")return tr("للمراجعة فقط","Review only");
+    return typeof value==="string"&&Object.hasOwn(execValues,value)?tr(...execValues[value]):fmt(value);
+  }
+  async function loadExecutiveAccess(){
+    const token=app.token;
+    let access=null;
+    try{access=await api("/api/v1/intelligence/executive/access");}catch(_error){}
+    if(token&&token===app.token){
+      app.executiveAccess=access;updateExecutiveLanguage();
+    }
+  }
+  function updateExecutiveLanguage() {
+    const last=byId("execOperation").value||"spend";
+    const section=byId("view-executive");
+    section.lang=executiveLocale;section.dir=tr("rtl","ltr");
+    byId("executiveNavigation").textContent=tr("مركز دعم القرار","Decision support");
+    byId("executiveTitle").textContent=tr("مركز دعم القرار","Executive decision center");
+    byId("executiveDescription").textContent=tr("المصدر هو تقارير G7 المحددة أعلاه. المخرجات للمراجعة ولا تغيّر أي مطالبة أو تغطية.",
+      "Uses the selected G7 reports above. Outputs are for review and never change a claim or coverage.");
+    byId("execOperationLabel").textContent=tr("التحليل","Analysis");
+    byId("execRun").textContent=tr("احسب من المصادر المحددة","Calculate from selected reports");
+    const button=byId("executiveLanguage");
+    button.textContent=tr("English","العربية");
+    button.lang=tr("en","ar");
+    const inputs = Object.fromEntries([...byId("execParameters").querySelectorAll("input,select")]
+      .map(input=>[input.id,input.value]));
+    const mode=empty("execOperation");
+    for(const [key,pair] of Object.entries(operations)){
+      if(key!=="spend"&&!app.executiveAccess?.can_read_evidence)continue;
+      const option=el("option",tr(...pair));option.value=key;mode.append(option);
+    }
+    mode.value=[...mode.options].some(o=>o.value===last)?last:"spend";
+    byId("execRun").disabled=!app.executiveAccess?.can_run;
+    drawExecutiveFields();
+    for(const [id,input] of Object.entries(inputs))if(byId(id))byId(id).value=input;
+    if(executiveLast)renderExecutive(executiveLast);
+  }
+  function execField(host,id,label,kind,options={}){
+    const container=el("div"),tag=el("label",tr(...label));
+    tag.htmlFor="exec_"+id;
+    const node=el(kind==="select"?"select":"input");
+    node.id=tag.htmlFor;node.name=id;node.required=options.required!==false;
+    if(kind==="select"){
+      for(const [value,labels] of options.choices){
+        const o=el("option",tr(...labels));o.value=value;node.append(o);
+      }
+    }else{
+      node.type=kind;
+      for(const key of ["min","max","step","maxLength","placeholder","value"])
+        if(options[key]!==undefined)node[key]=options[key];
+    }
+    container.append(tag,node);host.append(container);
+  }
+  function resetExecutive(){
+    executiveLast=null;
+    ++executiveSequence;
+    byId("execRun").disabled=!app.executiveAccess?.can_run;
+    empty("executiveOutput");
+  }
+  function drawExecutiveFields(){
+    const host=empty("execParameters"), hint=byId("execHint");
+    hint.textContent="";
+    const operation=byId("execOperation").value;
+    if(operation==="drivers"){
+      for(const [id,label] of [
+        ["baseline",["أشهر المقارنة (افصل بفواصل)","Baseline months (comma separated)"]],
+        ["current",["الأشهر الحالية (افصل بفواصل)","Current months (comma separated)"]]
+      ])execField(host,id,label,"text",{placeholder:"2025-01, 2025-02",maxLength:120});
+      hint.textContent=tr("نافذتان متساويتان بالترتيب الزمني. حجم المطالبات لا يساوي عدد المستفيدين.",
+        "Use equal chronological windows. Claim volume is not enrolment.");
+    }else if(operation==="scenario"){
+      execField(host,"services",["رموز الخدمات (افصل بفواصل)","Service codes (comma separated)"],"text",{maxLength:500});
+      execField(host,"reduction",["تخفيض افتراضي (%)","Hypothetical reduction (%)"],"number",{min:0,max:100,step:.01,value:10});
+      hint.textContent=tr("تقدير على المستحق المعتمد، لا إعادة تسعير تعاقدية أو قرار تغطية.",
+        "A hypothetical adjustment of approved payable, not a contract repricing or coverage decision.");
+    }else if(operation==="forecast"){
+      execField(host,"forecastFrom",["أول شهر تاريخي","First historical month"],"month");
+      execField(host,"forecastTo",["آخر شهر تاريخي مغلق","Last closed historical month"],"month");
+      execField(host,"budgetCurrency",["عملة الميزانية الافتراضية (اختياري)","Hypothetical budget currency (optional)"],"text",{maxLength:3,required:false});
+      execField(host,"budget",["ميزانية شهرية افتراضية (اختياري)","Hypothetical monthly budget (optional)"],"text",{maxLength:22,required:false});
+      hint.textContent=tr("يتطلب تاريخاً شهرياً متصلاً. نقص البيانات لا يُملأ بالصفر.",
+        "Requires a consecutive monthly history. Missing data are not treated as zero.");
+    }else if(operation==="query"){
+      execField(host,"dimension",["التجميع حسب","Group by"],"select",{choices:[
+        ["provider",["المزود","Provider"]],["service",["الخدمة","Service"]],["month",["الشهر","Month"]]]});
+      execField(host,"from",["أول شهر (اختياري)","First month (optional)"],"month",{required:false});
+      execField(host,"to",["آخر شهر (اختياري)","Last month (optional)"],"month",{required:false});
+      execField(host,"currency",["العملة (اختياري)","Currency (optional)"],"text",{maxLength:3,required:false});
+    }else if(operation==="ask"){
+      execField(host,"question",["سؤال الإدارة","Executive question"],"text",{maxLength:160});
+      const suggestions=el("datalist");
+      suggestions.id="execQuestionExamples";
+      byId("exec_question").setAttribute("list",suggestions.id);
+      for(const question of tr(
+        ["أين تذهب الأموال؟","كيف تغير الإنفاق؟","ما المزودون الأعلى إنفاقاً؟"],
+        ["Where does spending go?","How has spending changed?","Which providers account for spending?"])){
+        const option=el("option");option.value=question;suggestions.append(option);
+      }
+      host.append(suggestions);
+      hint.textContent=tr("مساعد مقيد بنتائج موثقة؛ إذا لا يوجد سند، لا يقدّم جواباً.",
+        "The assistant is limited to evidenced results and abstains if unsupported.");
+    }
+  }
+  const executiveList=id=>value(id).split(/[,،\s]+/u).filter(Boolean);
+  function executiveParameters(operation){
+    const get=id=>value("exec_"+id);
+    switch(operation){
+      case "drivers":return {baseline_months:executiveList("exec_baseline"),current_months:executiveList("exec_current")};
+      case "scenario":return {services:executiveList("exec_services"),reduction_bps:Math.round(Number(get("reduction"))*100)};
+      case "forecast":{
+        const params={from_month:get("forecastFrom"),to_month:get("forecastTo")};
+        const currency=get("budgetCurrency").toUpperCase(), budget=get("budget");
+        if(currency||budget){
+          if(!/^[A-Z]{3}$/.test(currency)||!/^\d{1,15}(?:\.\d{1,6})?$/.test(budget))
+            throw new Error(tr("أدخل رمز عملة صحيح ومبلغ ميزانية عشري.","Use a valid currency code and decimal budget amount."));
+          params.budget_by_currency={[currency]:budget};
+        }
+        return params;
+      }
+      case "query":{
+        const params={dimension:get("dimension"),filters:{}};
+        if(get("from"))params.from_month=get("from");
+        if(get("to"))params.to_month=get("to");
+        if(get("currency"))params.filters.currency=[get("currency").toUpperCase()];
+        return params;
+      }
+      case "ask":return {question:get("question")};
+      default:return {};
+    }
+  }
+  function execNode(data,depth=0,translateLabels=false){
+    if(data===null||typeof data!=="object")return el("span",translateLabels&&typeof data==="string"?execName(data):execVal(data));
+    if(depth>8)return el("span",tr("محتوى أعمق غير معروض","Further nested content not displayed"));
+    if(Array.isArray(data)){
+      if(!data.length)return el("p",tr("لا نتائج ضمن البيانات المتاحة.","No results in the available data."),"g8-note");
+      const simple=data.every(item=>item&&typeof item==="object"&&!Array.isArray(item)&&
+        Object.values(item).every(v=>v===null||typeof v!=="object"));
+      if(simple){
+        const fields=[...new Set(data.flatMap(item=>Object.keys(item)))];
+        return table(fields.map(execName),data.map(item=>fields.map(key=>execVal(item[key]??null))));
+      }
+      const list=el("ol");
+      for(const item of data){const child=el("li");child.append(execNode(item,depth+1,translateLabels));list.append(child);}
+      return list;
+    }
+    const dl=el("dl");
+    for(const [key,item] of Object.entries(data)){
+      const dd=el("dd");dd.append(execNode(item,depth+1,key==="unavailable"));
+      dl.append(el("dt",execName(key)),dd);
+    }
+    return dl;
+  }
+  function execMetrics(output, onEvidence){
+    const rows=Array.isArray(output.by_currency)?output.by_currency:
+      Array.isArray(output.currencies)?output.currencies:[];
+    const box=el("div",undefined,"g8-exec-metrics");
+    for(const item of rows){
+      for(const key of ["claimed","approved_payable","payable","approved_deductions","deductions","paid","recovered","budget"]){
+        if(!Object.hasOwn(item,key)) continue;
+        const card=el("div",execName(key)+" · "+(item.currency||""),"g8-exec-card");
+        card.append(el("strong",execVal(item[key])));
+        if(onEvidence&&["claimed","approved_payable","payable","approved_deductions","deductions"].includes(key)){
+          const inspect=el("button",tr("عرض البنود","Inspect rows"),"btn btn-ghost");
+          inspect.type="button";
+          inspect.setAttribute("aria-label",tr("عرض بنود ","Inspect rows for ")+execName(key)+" · "+item.currency);
+          inspect.addEventListener("click",()=>onEvidence(item.currency,key==="claimed"?"":"approved"));
+          card.append(inspect);
+        }
+        box.append(card);
+      }
+    }
+    return box;
+  }
+  function renderExecutive(result){
+    const box=empty("executiveOutput");
+    const card=el("div",null,"panel g8-executive-results");
+    card.append(el("h3",tr(...operations[result.operation])));
+    card.append(el("p",tr("للمراجعة فقط • المبالغ حسب العملة","Review only • amounts remain currency-separated"),"g8-note"));
+    let focusEvidence=null;
+    if(result.operation==="spend"){
+      card.append(execMetrics(result.output,app.executiveAccess?.can_read_evidence?
+        (currency,state)=>focusEvidence(currency,state):null));
+      const metricsMeta=el("details");
+      metricsMeta.append(el("summary",tr("التعريفات والبيانات غير المتاحة","Definitions and unavailable data")),execNode(result.output));
+      card.append(metricsMeta);
+    }else{
+      card.append(execNode(result.output));
+    }
+    const proof=el("details"), summary=el("summary",tr("المصادر والأدلة","Sources and evidence"));
+    proof.append(summary,el("p","SHA-256 "+result.fingerprint,"g8-source-fingerprint"));
+    if(Object.keys(result.applied_parameters).length){
+      proof.append(el("h4",tr("معاملات التشغيل","Applied parameters")),execNode(result.applied_parameters));
+    }
+    if(app.executiveAccess?.can_read_evidence){
+      const form=el("form",null,"g8-executive-parameters");
+      const sourceSelect=el("select");sourceSelect.id="exec_evidence_source";
+      const sourceLabel=el("label",tr("نسخة التقرير","Report snapshot"));sourceLabel.htmlFor=sourceSelect.id;
+      for(const source of result.sources){
+        const option=el("option",source.report_id+" / v"+source.version+" / "+brief(source.fingerprint,20));
+        option.value=source.report_id;sourceSelect.append(option);
+      }
+      const sourceField=el("div");sourceField.append(sourceLabel,sourceSelect);form.append(sourceField);
+      const currencies=result.operation==="spend"?result.output.by_currency.map(row=>row.currency):[];
+      execField(form,"evidence_currency",["العملة","Currency"],"select",{
+        choices:[["",["كل العملات","All currencies"]],...currencies.map(c=>[c,[c,c]])],required:false});
+      execField(form,"evidence_state",["الحالة","State"],"select",{
+        choices:[["",["كل الحالات","All states"]],["approved",["معتمدة","Approved"]],
+          ["held",["معلّقة للمراجعة","Held for review"]]],required:false});
+      const submit=el("button",tr("عرض البنود","View rows"),"btn btn-ghost");submit.type="submit";form.append(submit);
+      const target=el("div");
+      let sequence=0;
+      async function loadEvidence(offset=0){
+        const token=app.token, order=++sequence;
+        const current=()=>token&&app.token===token&&result===executiveLast&&card.isConnected&&order===sequence;
+        const params=new URLSearchParams({limit:"20",offset:String(offset)});
+        for(const filter of ["currency","state"]){
+          const value=byId("exec_evidence_"+filter).value;
+          if(value)params.set(filter,value);
+        }
+        target.replaceChildren(el("p",tr("جارٍ تحميل البنود…","Loading rows…"),"g8-note"));
+        try{
+          const data=await api("/api/v1/report-explorer/snapshots/"+encodeURIComponent(sourceSelect.value)+"/entries?"+params);
+          if(!current())return;
+          target.replaceChildren(el("p",tr("البنود المصرّح بها: ","Authorized rows: ")+
+            (data.items.length?String(data.offset+1)+"–"+String(data.offset+data.items.length):"0")+
+            " / "+data.total),execNode(data.items));
+          for(const [label,next,enabled] of [[tr("السابق","Previous"),Math.max(0,offset-20),offset>0],
+            [tr("التالي","Next"),offset+20,offset+data.items.length<data.total]]){
+            const button=el("button",label,"btn btn-ghost");button.type="button";button.disabled=!enabled;
+            button.addEventListener("click",()=>void loadEvidence(next));target.append(button);
+          }
+        }catch(error){if(current())target.textContent=error.message;}
+      }
+      form.addEventListener("submit",event=>{event.preventDefault();void loadEvidence();});
+      form.addEventListener("change",()=>{++sequence;target.replaceChildren();});
+      focusEvidence=(currency,state)=>{
+        proof.open=true;
+        byId("exec_evidence_currency").value=currency;
+        byId("exec_evidence_state").value=state;
+        submit.focus();void loadEvidence();
+      };
+      proof.append(el("p",tr("هذه بنود نسخة واحدة ونطاق التصفية، وليست كل بنود التحليل عبر النسخ.",
+        "Rows are scoped to one snapshot and these filters, not every row of a multi-snapshot analysis."),"g8-note"),form,target);
+    }
+    for(const source of result.sources){
+      const row=el("p");row.append(el("code",source.report_id+" / v"+source.version+" / "+source.fingerprint));
+      proof.append(row);
+    }
+    card.append(proof);box.append(card);
+  }
+  async function runExecutive(event){
+    event.preventDefault();
+    if(!app.executiveAccess?.can_run)return;
+    const token=app.token, id=++executiveSequence;
+    byId("execRun").disabled=true;
+    executiveLast=null;empty("executiveOutput");warn("");
+    try{
+      const operation=byId("execOperation").value;
+      const result=await api("/api/v1/intelligence/executive",{
+        operation,report_ids:selectedReports(),parameters:executiveParameters(operation)
+      },"POST");
+      if(!token||token!==app.token||id!==executiveSequence)return;
+      executiveLast=result;renderExecutive(result);
+    }catch(error){if(token&&token===app.token&&id===executiveSequence)warn(error.message,true);}
+    finally{if(id===executiveSequence)byId("execRun").disabled=!app.executiveAccess?.can_run;}
+  }
+
   function wire(){
     byId("loginForm").addEventListener("submit",ev=>void login(ev));
     byId("logout").addEventListener("click",async()=>{
@@ -387,6 +741,19 @@
     byId("summaryForm").addEventListener("submit",event=>void run(event,"summary"));
     byId("signalsForm").addEventListener("submit",event=>void run(event,"signals"));
     byId("simulationForm").addEventListener("submit",event=>void run(event,"simulation"));
+    byId("executiveForm").addEventListener("submit", event=>void runExecutive(event));
+    byId("execOperation").addEventListener("change",()=>{
+      resetExecutive();drawExecutiveFields();
+    });
+    byId("execParameters").addEventListener("input",resetExecutive);
+    byId("sources").addEventListener("change",resetExecutive);
+    byId("manualSources").addEventListener("input",resetExecutive);
+    byId("reloadReports").addEventListener("click",resetExecutive);
+    byId("executiveLanguage").addEventListener("click",()=>{
+      executiveLocale = executiveLocale==="ar"?"en":"ar";
+      updateExecutiveLanguage();
+    });
+    updateExecutiveLanguage();
     byId("newTaskForm").addEventListener("submit",event=>void createTask(event));
     byId("refreshTasks").addEventListener("click",()=>void loadTasks());
     byId("indicator").addEventListener("change",()=>{

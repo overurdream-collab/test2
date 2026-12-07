@@ -3,10 +3,11 @@
 This is an engineering snapshot builder, NOT institutional approval of accounting policy.
 It must not change any G4, G5 or G6 record.
 """
-from decimal import Decimal, InvalidOperation
+from decimal import Decimal, DecimalException, InvalidOperation, ROUND_HALF_EVEN, ROUND_HALF_UP
 from hashlib import sha256
 import json
 from sqlalchemy import select
+from mcias.audit_policy_replay import REPLAY_KEY, policy_from_witness
 from mcias.models import AuditLog
 from mcias.models_claims import ClaimBatch, ClaimEntry
 from mcias.models_audit import AuditSnapshot
@@ -38,6 +39,99 @@ def number(value):
 def _same_org(obj, org):
     if obj.organization_id != org:
         raise ReportBlocked("cross-organization evidence mismatch")
+
+def _precision_review(claimed, snapshot, calculation, independent, policy=None):
+    """Only label an attested mismatch; never make it payable in G7."""
+    verified = snapshot.verification
+    if (not isinstance(verified, dict) or not isinstance(calculation, dict)
+            or calculation.get("status") != "calculated"
+            or verified.get("status") != "verified" or verified.get("issues") != []
+            or verified.get("claim_id") != snapshot.claim_id
+            or calculation.get("policy_id") != snapshot.policy_id
+            or not calculation.get("fingerprint")
+            or verified.get("calculation_fingerprint") != calculation["fingerprint"]
+            or independent.get("issues") != ["invalid_monetary_values"]):
+        return None
+    basis = verified.get("precision_basis")
+    if (not isinstance(basis, dict) or basis.get("schema") != 1
+            or basis.get("policy_fingerprint") != snapshot.policy_fingerprint
+            or type(basis.get("precision")) is not int or basis["precision"] not in (0, 2, 4)
+            or not isinstance(basis.get("rounding"), str)):
+        return None
+    if policy is not None and (basis["precision"], basis["rounding"]) != (policy.precision, policy.rounding):
+        return None
+    mode = {"HALF_UP": ROUND_HALF_UP, "HALF_EVEN": ROUND_HALF_EVEN}.get(basis["rounding"])
+    if mode is None:
+        return None
+    try:
+        raw = amount(basis.get("source_claimed"))
+        reconciled = amount(basis.get("policy_claimed"))
+        if (raw != claimed or raw == reconciled or reconciled != amount(calculation.get("claimed"))
+                or raw.quantize(Decimal(1).scaleb(-basis["precision"]), rounding=mode) != reconciled):
+            return None
+    except (ReportBlocked, DecimalException):
+        return None
+    return {"source_claimed": number(raw), "policy_claimed": number(reconciled),
+            "precision": basis["precision"], "rounding": basis["rounding"]}
+
+
+def _replay_signed_policy(claim, snapshot, findings, calculation, stored):
+    """Recompute the exact approved policy when a G5 replay witness exists."""
+    policy = policy_from_witness(stored[REPLAY_KEY], snapshot.policy_fingerprint)
+    if (policy is None or policy.policy_id != snapshot.policy_id
+            or stored.get("status") != "verified" or stored.get("issues") != []
+            or stored.get("claim_id") != claim.id
+            or not isinstance(calculation, dict)
+            or not calculation.get("fingerprint")
+            or stored.get("calculation_fingerprint") != calculation["fingerprint"]):
+        return None
+    independent = verify_palermo2(claim, findings, calculation, policy=policy)
+    return policy if independent["status"] == "verified" else None
+
+
+_REAUDIT_KINDS = {"object", "request_reaudit", "link_reaudit"}
+
+
+def _unresolved_reaudit(claim, snapshots, selected, chosen_case, by_snapshot, by_case):
+    """Require an explicit G6 path from each older objection to this case.
+
+    Newer timestamps only select a candidate for the report. They do not
+    establish that a different G5 snapshot supersedes a G6 objection.
+    """
+    reachable = {chosen_case.id: selected} if chosen_case is not None else {}
+    bound = getattr(selected, "reaudit_request_id", None)
+    verified_bound_link = bound is None
+    for previous in sorted(snapshots, key=lambda s: (s.created_at, s.id), reverse=True):
+        if previous.id == selected.id:
+            continue
+        cases = by_snapshot.get(previous.id, [])
+        for case in cases:
+            events = sorted(by_case.get(case.id, []), key=lambda e: (e.version, e.id))
+            relevant = [e for e in events if e.kind in _REAUDIT_KINDS]
+            if not relevant:
+                continue
+            if case.claim_id != claim.id or len(cases) != 1 or len(events) < 3:
+                return True
+            objection, request, link = events[-3:]
+            if (objection.kind, request.kind, link.kind) != ("object", "request_reaudit", "link_reaudit"):
+                return True
+            payload = link.payload
+            if not isinstance(payload, dict) or not isinstance(payload.get("linked_case_id"), str):
+                return True
+            successor = reachable.get(payload["linked_case_id"])
+            if (successor is None or successor.created_at <= previous.created_at
+                    or link.snapshot_id != successor.id or payload.get("new_snapshot_id") != successor.id
+                    or request.snapshot_id != previous.id or objection.snapshot_id != previous.id
+                    or not objection.evidence_document_id
+                    or request.version != objection.version + 1 or link.version != request.version + 1):
+                return True
+            if getattr(successor, "reaudit_request_id", None) not in (None, request.id):
+                return True
+            if successor.id == selected.id and request.id == bound:
+                verified_bound_link = True
+            reachable[case.id] = previous
+    return not verified_bound_link
+
 
 def freeze_batch(batch, claims, snapshots, cases, events):
     """Pure builder; never rounds or invents an institution's accounting policy."""
@@ -71,24 +165,35 @@ def freeze_batch(batch, claims, snapshots, cases, events):
         if snapshot:
             _same_org(snapshot, org)
         cands = by_snapshot.get(snapshot.id, []) if snapshot else []
-        chosen_case = max(cands, key=lambda c: (c.created_at, c.id)) if cands else None
-        if chosen_case and chosen_case.claim_id != claim.id:
+        if any(case.claim_id != claim.id for case in cands):
             raise ReportBlocked("governance case claim mismatch")
+        # Historical concurrent creations can leave multiple cases. No case or
+        # decision takes precedence: keep the claim in the review register.
+        duplicate_cases = len(cands) > 1
+        chosen_case = cands[0] if len(cands) == 1 else None
         events_for_case = by_case.get(chosen_case.id, []) if chosen_case else []
         if any(e.snapshot_id != chosen_case.audit_snapshot_id for e in events_for_case):
             raise ReportBlocked("governance evidence snapshot mismatch")
         latest = max(events_for_case, key=lambda e: (e.version, e.id)) if events_for_case else None
         state = "held"
-        reason = "awaiting_verified_approval"
+        reason = "duplicate_governance_cases" if duplicate_cases else "awaiting_verified_approval"
         payable = None
         deduction = None
-        if snapshot and latest and latest.kind == "approve":
+        precision_review = None
+        if snapshot and latest and latest.kind == "approve" and _unresolved_reaudit(
+                claim, possible, snapshot, chosen_case, by_snapshot, by_case):
+            reason = "unresolved_reaudit_lineage"
+        elif snapshot and latest and latest.kind == "approve":
             calc = snapshot.calculation
             findings = snapshot.findings.get("agents", []) if isinstance(snapshot.findings, dict) else []
             independent = verify_palermo2(claim, findings, calc)
+            stored = snapshot.verification if isinstance(snapshot.verification, dict) else {}
+            replay = _replay_signed_policy(claim, snapshot, findings, calc, stored) if REPLAY_KEY in stored else None
+            replay_passes = REPLAY_KEY not in stored or replay is not None
             if (isinstance(calc, dict) and calc.get("status") == "calculated"
                 and independent["status"] == "verified"
-                and snapshot.verification.get("status") == "verified"
+                and stored.get("status") == "verified"
+                and replay_passes
                 and calc.get("currency") == claim.currency
                 and calc.get("source_id") == claim.extracted_record_id):
                 calc_claimed = amount(calc.get("claimed"))
@@ -106,7 +211,10 @@ def freeze_batch(batch, claims, snapshots, cases, events):
                 else:
                     reason = "financial_reconciliation_hold"
             else:
-                reason = "unverified_calculation_hold"
+                precision_review = (_precision_review(claimed, snapshot, calc, independent, replay)
+                                    if replay_passes else None)
+                reason = ("policy_rounding_review_required" if precision_review is not None
+                          else "unverified_calculation_hold")
         if latest and latest.kind == "object":
             state, reason = "held", "open_objection"
         item = {
@@ -123,6 +231,8 @@ def freeze_batch(batch, claims, snapshots, cases, events):
             "source_locator": claim.source_locator,
             "source_values": claim.source_values,
         }
+        if precision_review is not None:
+            item["precision_review"] = precision_review
         rows.append(item)
         tot = totals.setdefault(claim.currency, {
             "claimed": Decimal(0), "approved_claimed": Decimal(0),

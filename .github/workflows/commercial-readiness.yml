@@ -1,0 +1,57 @@
+name: MCIAS commercial-readiness offline pilot
+on:
+  push:
+    branches: [development/commercial-readiness]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  synthetic-postgres-offline:
+    if: github.ref == 'refs/heads/development/commercial-readiness'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Prepare development dependencies online
+        run: |
+          if [ ! -x /usr/lib/postgresql/16/bin/postgres ] || ! command -v tesseract >/dev/null || [ ! -f /usr/share/fonts/truetype/dejavu/DejaVuSans.ttf ]; then
+            sudo apt-get update
+            sudo apt-get install -y --no-install-recommends postgresql-16 libseccomp2 tesseract-ocr fonts-dejavu-core
+          fi
+          python -m pip install --only-binary=:all: --no-deps --require-hashes -r docs/commercial-readiness/mdia-linux-x86_64-py312.lock
+          python -m pip install --no-index --no-deps --no-build-isolation -e .
+          python -m pip check
+      - name: Prepare pinned MDIA source and local OCR models for synthetic tests
+        run: |
+          set -eu
+          upstream="$RUNNER_TEMP/mdia-upstream"
+          kit="$RUNNER_TEMP/mdia-kit"
+          mkdir -p "$upstream" "$kit/tessdata"
+          git -C "$upstream" init --quiet
+          git -C "$upstream" fetch --quiet --depth 1 https://github.com/overurdream-collab/OCR_deepseak.git 05568a781e17da6ad36315e31cbc12e58c6c583d
+          git -C "$upstream" -c tar.umask=0002 archive --format=tar --prefix=mdia-source/ FETCH_HEAD > "$kit/mdia-source.tar"
+          echo "75f31966808a56431d073b5750548c645c4ad744a1561237c84f51bf828302ca  $kit/mdia-source.tar" | sha256sum -c
+          model_url=https://raw.githubusercontent.com/tesseract-ocr/tessdata_fast/65727574dfcd264acbb0c3e07860e4e9e9b22185
+          for file in ara.traineddata eng.traineddata LICENSE; do
+            curl --fail --location --retry 2 --max-time 45 "$model_url/$file" --output "$kit/tessdata/$file"
+          done
+      - name: Run the original and new synthetic tests in a loopback-only namespace
+        run: |
+          set -eu
+          py="$(command -v python)"
+          sudo unshare --net --fork bash -c '
+            set -eu
+            ip link set dev lo up
+            runuser -u "$1" -- env -i PATH="/usr/lib/postgresql/16/bin:$(dirname "$2"):/usr/sbin:/usr/bin:/bin" LANG=C.UTF-8 HOME="$3" MCIAS_PILOT_DB_TRANSPORT=loopback MCIAS_TEST_MDIA_BUNDLE="$3/mdia-kit" \
+              bash scripts/run_synthetic_offline_postgres.sh -q -rs
+          ' mcias "$USER" "$py" "$RUNNER_TEMP"
+      - name: Verify the stricter no-IP process guard
+        run: |
+          python scripts/check_offline_pilot.py -- python -m pytest -q tests/test_g5_engine.py tests/test_g5_palermo_hardening.py tests/test_g8_intelligence.py tests/test_commercial_g5.py tests/test_commercial_phase_handoff.py

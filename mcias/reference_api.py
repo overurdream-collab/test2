@@ -180,3 +180,7 @@ async def import_tariffs(contract_id: str, request: Request, apply: bool = False
     if not preview["complete"] or not preview["accepted"]:
         raise HTTPException(409, "all tariff rows must validate before atomic import")
     return _perform(db, lambda: apply_tariff_batch(db, user, contract_id, preview["accepted"]))
+
+# Administrative evidence only; does not alter authoritative G3/G5 eligibility.
+from mcias.master_data_api import router as master_data_router
+router.include_router(master_data_router)

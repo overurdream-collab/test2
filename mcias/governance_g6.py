@@ -3,9 +3,14 @@
 Every re-audit references a separately generated G5 snapshot; never change the
 original claim, audit snapshot or governance decision.
 """
-from sqlalchemy import select
+from hashlib import sha256
+import json
+
+from sqlalchemy import BigInteger, cast, func, select
+from mcias.audit_invoice_evidence import verify_marked_gross_proof
 from mcias.models import AuditLog
 from mcias.models_audit import AuditSnapshot
+from mcias.models_claims import ClaimEntry
 from mcias.models_governance_g6 import GovernanceCase, GovernanceEvent
 from mcias.models_ingestion import IngestionDocument
 from mcias.policy import has_permission
@@ -23,6 +28,22 @@ PERMISSIONS = {
     "link_reaudit": "governance.reaudit",
 }
 
+def _lock_case_creation(db, snapshot):
+    """Serialize both G6 creators without needing UPDATE on a G5 snapshot."""
+    if db.get_bind().dialect.name != "postgresql":
+        return
+    # The existence check must see the winner's commit after a lock wait.
+    if db.connection().get_isolation_level() != "READ COMMITTED":
+        raise GovernanceBlocked("case creation requires PostgreSQL READ COMMITTED")
+    # Authorize the immutable snapshot before taking the same transaction-scoped
+    # lock in either path. JSON tuple encoding avoids ambiguous concatenation.
+    material = json.dumps(
+        ("mcias:g6:governance-case:v1", snapshot.organization_id, snapshot.id),
+        ensure_ascii=True, separators=(",", ":"),
+    ).encode("ascii")
+    key = int.from_bytes(sha256(material).digest()[:8], "big", signed=True)
+    db.execute(select(func.pg_advisory_xact_lock(cast(key, BigInteger))))
+
 def open_case(db, actor, snapshot_id):
     if (not actor.active or not actor.organization_id
         or not has_permission(db, actor, "claims.read")):
@@ -31,11 +52,16 @@ def open_case(db, actor, snapshot_id):
     if snap is None or snap.organization_id != actor.organization_id:
         raise GovernanceBlocked("audit snapshot not accessible")
     # Avoid multiple independent decisions for an identical G5 snapshot.
-    existing = db.scalar(select(GovernanceCase).where(
+    _lock_case_creation(db, snap)
+    existing = db.scalars(select(GovernanceCase).where(
         GovernanceCase.organization_id == actor.organization_id,
-        GovernanceCase.audit_snapshot_id == snap.id).with_for_update())
+        GovernanceCase.audit_snapshot_id == snap.id).limit(2)).all()
+    if len(existing) > 1:
+        raise GovernanceBlocked("duplicate governance cases require human review")
     if existing:
-        return existing
+        return existing[0]
+    if getattr(snap, "reaudit_request_id", None) is not None:
+        raise GovernanceBlocked("re-audit snapshot must be linked to its recorded request")
     case = GovernanceCase(organization_id=actor.organization_id, claim_id=snap.claim_id,
         audit_snapshot_id=snap.id, opened_by=actor.id)
     db.add(case)
@@ -90,6 +116,13 @@ def append_event(db, actor, case_id, kind, payload, *, evidence_document_id=None
             or snap.calculation.get("status") != "calculated"
             or snap.verification.get("status") != "verified"):
             raise GovernanceBlocked("held or unverified items cannot be approved")
+        # Older immutable snapshots may have accepted a marked invoice solely
+        # because an attachment existed. Do not let a fresh approval bypass
+        # the explicit source-basis witness; never mutate old snapshots/events.
+        claim = db.get(ClaimEntry, case.claim_id)
+        if (claim is None or claim.organization_id != case.organization_id
+            or not verify_marked_gross_proof(claim, snap.findings.get("agents"))):
+            raise GovernanceBlocked("claim or invoice amount basis is unverified")
     if kind == "object" and not evidence_document_id:
         raise GovernanceBlocked("objection requires linked evidence")
     if evidence_document_id:
@@ -116,6 +149,8 @@ def append_event(db, actor, case_id, kind, payload, *, evidence_document_id=None
         if (fresh is None or fresh.organization_id != case.organization_id
             or fresh.claim_id != case.claim_id):
             raise GovernanceBlocked("re-audit snapshot tenant or claim mismatch")
+        if getattr(fresh, "reaudit_request_id", None) not in (None, latest.id):
+            raise GovernanceBlocked("re-audit snapshot is bound to a different request")
         previous = db.get(AuditSnapshot, case.audit_snapshot_id)
         if (previous is None or previous.organization_id != case.organization_id
             or not getattr(fresh, "created_at", None)
@@ -123,6 +158,7 @@ def append_event(db, actor, case_id, kind, payload, *, evidence_document_id=None
             or fresh.created_at <= previous.created_at):
             raise GovernanceBlocked("re-audit must be a later G5 snapshot")
         # A G5 audit must already exist; this function does not fabricate one.
+        _lock_case_creation(db, fresh)
         if db.scalar(select(GovernanceCase.id).where(
             GovernanceCase.organization_id == case.organization_id,
             GovernanceCase.audit_snapshot_id == fresh.id)):

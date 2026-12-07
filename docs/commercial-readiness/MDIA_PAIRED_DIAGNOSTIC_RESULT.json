@@ -1,0 +1,173 @@
+{
+  "status": "completed_diagnostic",
+  "scope": "synthetic_paired_diagnostic_not_release_acceptance",
+  "records_verified": 24,
+  "source_revision": "05568a781e17da6ad36315e31cbc12e58c6c583d",
+  "runtime": {
+    "paddlepaddle": "3.2.0",
+    "paddleocr": "3.3.3",
+    "paddlex": "3.3.13",
+    "tesseract": "tesseract 5.5.0"
+  },
+  "settings": {
+    "raster_dpi": 300,
+    "paddle_detector_max_side": 960,
+    "paddle_cpu_threads": 1,
+    "mkldnn": false,
+    "image_enhancement": false,
+    "word_alignment": false
+  },
+  "network_interfaces": [
+    "lo"
+  ],
+  "fresh_offline_install": true,
+  "locked_wheels": 71,
+  "fixtures": [
+    {
+      "id": "en_standard_13",
+      "file_sha256": "0ce260ffb19f4f41ad1991dfb72e4b4085fd19e3f458625d4083cbccd988b208",
+      "representation": "scan"
+    },
+    {
+      "id": "en_standard_14",
+      "file_sha256": "a09504ca1e2ea476b13d34367ab92cdff06a0e1ded4688e25a7c36dd7e10a094",
+      "representation": "blur"
+    },
+    {
+      "id": "en_reordered_13",
+      "file_sha256": "d26b1f78c4c5019301ecbe81a41f6ddc5fbcb76b20276563b194a596d24bf296",
+      "representation": "scan"
+    },
+    {
+      "id": "en_reordered_14",
+      "file_sha256": "d25e7a5001570e3e62eee21285aff494abb6b279cb2f5c2f873af134fa95c27b",
+      "representation": "blur"
+    },
+    {
+      "id": "en_compact_13",
+      "file_sha256": "fff67d9b514704b5c70ca419ce407a18316d379ca5630b96983f17f74cd6b6b6",
+      "representation": "scan"
+    },
+    {
+      "id": "en_compact_14",
+      "file_sha256": "de44cde303b012ed712e7ba5ffad509a050a92b260d0fec4cc85163a52286428",
+      "representation": "blur"
+    },
+    {
+      "id": "ar_shaped_13",
+      "file_sha256": "b5123521f8238105f019f54530a7e795ff5419bcd94a8df2d6e5bbc767b4d355",
+      "representation": "scan"
+    },
+    {
+      "id": "ar_shaped_14",
+      "file_sha256": "c3961073c0c160e98859c915a6e6ebe2fcdde39b63a1276de5e27c93529b562d",
+      "representation": "blur"
+    },
+    {
+      "id": "ar_visual_13",
+      "file_sha256": "e4e16d9a68a4de2c730bca15920715b9b4dac8cc6c79605d081c3e465bba417d",
+      "representation": "scan"
+    },
+    {
+      "id": "ar_visual_14",
+      "file_sha256": "b00deb92f0f0fd61956fccffe40d811ffcd3ae54817a866535edb3d5a38016dc",
+      "representation": "blur"
+    },
+    {
+      "id": "ar_mixed_13",
+      "file_sha256": "98b91ff9de5bb977c35422c8b5d1e81436d5da3ced14cbb43d0342c357f4043b",
+      "representation": "scan"
+    },
+    {
+      "id": "ar_mixed_14",
+      "file_sha256": "8030e24b68e08820757c1e8a533c595b774e7485784415fb11ffd3174be0affa",
+      "representation": "blur"
+    }
+  ],
+  "page_failures": 0,
+  "paired_exact_gains": 39,
+  "paired_exact_losses": 7,
+  "summary": {
+    "all": {
+      "tesseract": {
+        "documents": 12,
+        "exact_fields": 168,
+        "expected_fields": 236,
+        "exact_with_linked_evidence": 168,
+        "extra_rows": 7,
+        "upstream_review_documents": 8,
+        "geometry_sources": {
+          "tesseract_word": 251
+        },
+        "elapsed_seconds": 30.585
+      },
+      "paddle_arabic": {
+        "documents": 12,
+        "exact_fields": 200,
+        "expected_fields": 236,
+        "exact_with_linked_evidence": 200,
+        "extra_rows": 4,
+        "upstream_review_documents": 12,
+        "geometry_sources": {
+          "line_interpolated": 275
+        },
+        "elapsed_seconds": 75.273
+      }
+    },
+    "ar": {
+      "tesseract": {
+        "documents": 6,
+        "exact_fields": 38,
+        "expected_fields": 98,
+        "exact_with_linked_evidence": 38,
+        "extra_rows": 6,
+        "upstream_review_documents": 6,
+        "geometry_sources": {
+          "tesseract_word": 83
+        },
+        "elapsed_seconds": 18.114
+      },
+      "paddle_arabic": {
+        "documents": 6,
+        "exact_fields": 64,
+        "expected_fields": 98,
+        "exact_with_linked_evidence": 64,
+        "extra_rows": 4,
+        "upstream_review_documents": 6,
+        "geometry_sources": {
+          "line_interpolated": 109
+        },
+        "elapsed_seconds": 33.365
+      }
+    },
+    "en": {
+      "tesseract": {
+        "documents": 6,
+        "exact_fields": 130,
+        "expected_fields": 138,
+        "exact_with_linked_evidence": 130,
+        "extra_rows": 1,
+        "upstream_review_documents": 2,
+        "geometry_sources": {
+          "tesseract_word": 168
+        },
+        "elapsed_seconds": 12.471
+      },
+      "paddle_arabic": {
+        "documents": 6,
+        "exact_fields": 136,
+        "expected_fields": 138,
+        "exact_with_linked_evidence": 136,
+        "extra_rows": 0,
+        "upstream_review_documents": 6,
+        "geometry_sources": {
+          "line_interpolated": 166
+        },
+        "elapsed_seconds": 41.908
+      }
+    }
+  },
+  "full_report_sha256": "b634e13fa3b8690928a07c88834a4727689b47b6659da4c12f39622660fd277a",
+  "upstream_300_gate": "not_requalified",
+  "may_change_production_ocr": false
+}

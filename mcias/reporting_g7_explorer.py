@@ -68,7 +68,14 @@ def entries(report_id: str,
     fields = ("claim_id", "currency", "claimed", "state",
               "hold_reason", "payable", "deduction",
               "audit_snapshot_id", "governance_case_id", "governance_event_version")
+    items = []
+    for row in filtered[offset:offset + limit]:
+        item = {key: row.get(key) for key in fields}
+        if isinstance(row.get("precision_review"), dict):
+            item["precision_review"] = {
+                key: row["precision_review"].get(key)
+                for key in ("source_claimed", "policy_claimed", "precision", "rounding")
+            }
+        items.append(item)
     return {"report_id": report.id, "version": report.version,
-            "total": len(filtered), "offset": offset, "limit": limit,
-            "items": [{key: row.get(key) for key in fields}
-                      for row in filtered[offset:offset + limit]]}
+            "total": len(filtered), "offset": offset, "limit": limit, "items": items}

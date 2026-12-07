@@ -324,6 +324,18 @@
     "blocker_en": "A governed API, negative authorization tests and institutional approval are required."
   },
   {
+    "path": "/institution/master-data",
+    "ar": "السجلات المرجعية للمؤسسة",
+    "en": "Institution master data",
+    "icon": "beneficiaries",
+    "kind": "master-data",
+    "permission": "master_data.read",
+    "admin": false,
+    "availability": "partial",
+    "blocker_ar": "سجلات إدارية للمراجعة البشرية، وليست قرارات استحقاق أو اعتماداً مؤسسياً.",
+    "blocker_en": "Administrative records for human review, not eligibility decisions or institutional acceptance."
+  },
+  {
     "path": "/institution/beneficiaries",
     "ar": "المستفيدون",
     "en": "Beneficiaries",

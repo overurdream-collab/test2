@@ -2,6 +2,7 @@
 from fastapi import APIRouter,Depends,Header,HTTPException
 from sqlalchemy.orm import Session
 from mcias.app import get_db
+from mcias.audit_policy_replay import REPLAY_KEY
 from mcias.auth import resolve_user
 from mcias.tenant import require_organization
 from mcias.models_audit import AuditSnapshot
@@ -16,7 +17,10 @@ def get_snapshot(snapshot_id:str,authorization:str|None=Header(default=None),
     if snapshot is None or snapshot.organization_id!=actor.organization_id:
         raise HTTPException(404,"audit snapshot not found")
     require_organization(db,actor,snapshot.organization_id,"claims.read")
+    # The witness contains commercial policy amounts, not public audit evidence.
+    verification = ({key: value for key, value in snapshot.verification.items() if key != REPLAY_KEY}
+                    if isinstance(snapshot.verification, dict) else {})
     return {"id":snapshot.id,"claim_id":snapshot.claim_id,"policy_id":snapshot.policy_id,
             "policy_fingerprint":snapshot.policy_fingerprint,
             "calculation":snapshot.calculation,"findings":snapshot.findings,
-            "verification":snapshot.verification}
+            "verification":verification}

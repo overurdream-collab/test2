@@ -14,6 +14,9 @@ def main():
     if args.reset_confirm:
         from mcias.seed.reset import reset
         reset(config, args.reset_confirm)
+    # This CLI has validated its explicit development-only seed target; keep both
+    # Alembic selectors pinned to it in this process, never the web runtime.
+    os.environ["MCIAS_DATABASE_URL"] = config.database_url
     os.environ["MCIAS_TEST_DATABASE_URL"] = config.database_url
     from alembic import command
     from alembic.config import Config
