@@ -1,6 +1,6 @@
 """G5 immutable audit snapshots; no mutation of G4 source claims."""
 from datetime import datetime
-from sqlalchemy import DateTime,ForeignKey,String,JSON,UniqueConstraint,event
+from sqlalchemy import DateTime,ForeignKey,String,JSON,Index,UniqueConstraint,event,text
 from sqlalchemy.orm import Mapped,mapped_column
 from mcias.models import Base,uid,now_utc
 
@@ -16,7 +16,14 @@ class AuditSnapshot(Base):
     verification:Mapped[dict]=mapped_column(JSON,nullable=False)
     created_by:Mapped[str]=mapped_column(ForeignKey("users.id"),nullable=False)
     created_at:Mapped[datetime]=mapped_column(DateTime(timezone=True),nullable=False,default=now_utc)
-    __table_args__=(UniqueConstraint("claim_id","policy_fingerprint",name="uq_g5_claim_policy_snapshot"),)
+    reaudit_request_id:Mapped[str|None]=mapped_column(ForeignKey(
+        "governance_events.id", name="fk_g5_reaudit_request", use_alter=True), nullable=True)
+    __table_args__=(
+        Index("uq_g5_original_claim_policy_snapshot", "claim_id", "policy_fingerprint",
+              unique=True, postgresql_where=text("reaudit_request_id IS NULL"),
+              sqlite_where=text("reaudit_request_id IS NULL")),
+        UniqueConstraint("reaudit_request_id", name="uq_g5_reaudit_request"),
+    )
 
 @event.listens_for(AuditSnapshot,"before_update")
 @event.listens_for(AuditSnapshot,"before_delete")

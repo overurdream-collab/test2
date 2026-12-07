@@ -1,25 +1,30 @@
 """Synthetic G4 -> G5 -> G6 pilot; no institution policy or production activation."""
 
+from concurrent.futures import ThreadPoolExecutor
 from copy import deepcopy
 from dataclasses import replace
 from datetime import date, datetime, timedelta, timezone
 from decimal import Decimal
 from hashlib import sha256
 import hmac
+from importlib.util import spec_from_file_location, module_from_spec
 import io
 import json
 import os
 import secrets
+from pathlib import Path
+from threading import Barrier
+from uuid import uuid4
 
 import pytest
-from sqlalchemy import create_engine, select, update
+from sqlalchemy import create_engine, select, text, update
 from sqlalchemy.orm import Session
 from sqlalchemy.pool import StaticPool
 
 from mcias.audit_agents import AGENTS
 from mcias.audit_invoice_evidence import verify_marked_gross_proof
 from mcias.audit_authorization import verify_registered_policy
-from mcias.audit_engine import AuditPolicy, evaluate
+from mcias.audit_engine import AuditPolicy, PolicyBlocked, evaluate
 from mcias.audit_policy_lifecycle import enroll_grant
 from mcias.audit_service import fingerprint_policy, run_audit
 from mcias.claim_batches import attach, resume, stage
@@ -141,16 +146,38 @@ def _request(db, user, method, path, **kwargs):
                                         "invoice_unknown_basis", "invoice_missing_store", "invoice_legacy_snapshot",
                                         "invoice_mapped_gross", "invoice_mapped_net", "invoice_mapped_bad_pin",
                                         "invoice_mapped_ambiguous", "invoice_reaudit_linked",
-                                        "invoice_reaudit_unlinked"])
+                                        "invoice_reaudit_unlinked", "invoice_same_policy",
+                                        "invoice_same_policy_wrong_document", "invoice_same_policy_pg"])
 def test_synthetic_document_audit_human_review(tmp_path, monkeypatch, scenario):
     monkeypatch.setenv("MCIAS_ENVIRONMENT", "development")
     monkeypatch.setenv("MCIAS_MALWARE_SCAN", "disabled")
     key = secrets.token_hex(32)
     monkeypatch.setenv("MCIAS_G5_POLICY_VERIFICATION_KEY", key)
-    engine = create_engine("sqlite+pysqlite:///:memory:", poolclass=StaticPool,
-                           connect_args={"check_same_thread": False})
-    Base.metadata.create_all(engine)
+    native_pg = scenario.endswith("_pg")
+    admin = None
+    if native_pg:
+        url = os.getenv("MCIAS_TEST_DATABASE_URL")
+        if not url:
+            pytest.skip("PostgreSQL CI required for the native re-audit guard and race")
+        schema = "g5_reaudit_" + uuid4().hex
+        admin = create_engine(url)
+        with admin.begin() as connection:
+            connection.execute(text(f"CREATE SCHEMA {schema}"))
+        engine = create_engine(url, connect_args={"options": f"-c search_path={schema}"})
+    else:
+        engine = create_engine("sqlite+pysqlite:///:memory:", poolclass=StaticPool,
+                               connect_args={"check_same_thread": False})
     try:
+        Base.metadata.create_all(engine, checkfirst=not native_pg)
+        if native_pg:
+            from alembic.migration import MigrationContext
+            from alembic.operations import Operations
+            migration_file = Path(__file__).resolve().parents[1] / "alembic/versions/0021_g5_evidence_reaudit.py"
+            spec = spec_from_file_location("g5_evidence_migration", migration_file)
+            migration = module_from_spec(spec)
+            spec.loader.exec_module(migration)
+            with engine.begin() as connection:
+                migration.install_guard(Operations(MigrationContext.configure(connection)))
         with Session(engine, expire_on_commit=False) as db:
             org = Organization(name="SYN institution")
             db.add(org)
@@ -246,7 +273,8 @@ def test_synthetic_document_audit_human_review(tmp_path, monkeypatch, scenario):
             assert entry.source_locator["row"] == 2
             assert entry.claimed_amount == D("200.0000" if invoice_case else "200.1250")
             attachment = attach(db, auditor, entry.id, imported["document_id"])
-            if invoice_case and scenario != "invoice_missing":
+            same_policy = scenario.startswith("invoice_same_policy")
+            if invoice_case and scenario != "invoice_missing" and not same_policy:
                 invoice_row = row
                 if scenario == "invoice_amount_conflict":
                     invoice_row = invoice_row.replace(b"200.0000", b"199.9999")
@@ -276,13 +304,88 @@ def test_synthetic_document_audit_human_review(tmp_path, monkeypatch, scenario):
                 append_event(db, auditor, case.id, "propose", {"reason_code": "SYN_PILOT"})
                 with pytest.raises(GovernanceBlocked, match="invoice amount basis is unverified"):
                     append_event(db, reviewer, case.id, "approve", {})
-                from mcias.audit_engine import PolicyBlocked
                 with pytest.raises(PolicyBlocked, match="no verified gross invoice basis"):
                     run_audit(db, auditor, entry.id, POLICY, verified_authorization=authorization)
                 return
             snapshot = run_audit(
                 db, auditor, entry.id, POLICY, verified_authorization=authorization,
             )
+            if same_policy:
+                assert snapshot.calculation["status"] == "held"
+                assert snapshot.calculation["payable"] is None
+                baseline = create_snapshot(db, reviewer, batch.id)
+                invoice_file = header + b",receipt_marker\n" + row + b",SYN-RECEIPT\n"
+                invoice = ingest(db, store, org.id, auditor.id, "synthetic-late-invoice.csv", invoice_file)
+                assert invoice["status"] == "extracted"
+                case = open_case(db, auditor, snapshot.id)
+                append_event(db, reviewer, case.id, "hold", {})
+                wrong_doc = scenario.endswith("wrong_document")
+                objection = append_event(db, auditor, case.id, "object", {},
+                    evidence_document_id=imported["document_id"] if wrong_doc else invoice["document_id"])
+                requested = append_event(db, auditor, case.id, "request_reaudit", {})
+                with pytest.raises(PolicyBlocked, match="not accessible"):
+                    run_audit(db, reviewer, entry.id, POLICY, verified_authorization=authorization,
+                              reaudit_request_id=requested.id)
+                with pytest.raises(PolicyBlocked, match="not accessible"):
+                    run_audit(db, auditor, entry.id, POLICY, verified_authorization=authorization,
+                              reaudit_request_id=objection.id)
+                with pytest.raises(PolicyBlocked, match="verified independent GROSS invoice"):
+                    run_audit(db, auditor, entry.id, POLICY, verified_authorization=authorization,
+                              reaudit_request_id=requested.id)
+                new_attachment = attach(db, auditor, entry.id, invoice["document_id"])
+                if wrong_doc:
+                    with pytest.raises(PolicyBlocked, match="match the objection evidence"):
+                        run_audit(db, auditor, entry.id, POLICY, verified_authorization=authorization,
+                                  reaudit_request_id=requested.id)
+                    assert db.scalars(select(AuditSnapshot)).all() == [snapshot]
+                    return
+                if native_pg:
+                    gate = Barrier(2)
+                    claim_id, actor_id, request_id = entry.id, auditor.id, requested.id
+
+                    def execute_request():
+                        with Session(engine, expire_on_commit=False) as concurrent:
+                            actor = concurrent.get(User, actor_id)
+                            concurrent.execute(text("SET LOCAL statement_timeout = '12s'"))
+                            gate.wait(timeout=5)
+                            return run_audit(concurrent, actor, claim_id, POLICY,
+                                             verified_authorization=authorization,
+                                             reaudit_request_id=request_id).id
+
+                    with ThreadPoolExecutor(max_workers=2) as workers:
+                        attempts = [workers.submit(execute_request) for _ in range(2)]
+                        left, right = (f.result(timeout=15) for f in attempts)
+                    assert left == right
+                    fresh = db.get(AuditSnapshot, left)
+                else:
+                    fresh = run_audit(db, auditor, entry.id, POLICY, verified_authorization=authorization,
+                                      reaudit_request_id=requested.id)
+                assert fresh.id != snapshot.id and fresh.policy_fingerprint == snapshot.policy_fingerprint
+                assert fresh.reaudit_request_id == requested.id
+                assert fresh.verification["status"] == "verified"
+                assert fresh.findings["agents"][-1]["invoice_line_proof"]["invoice"]["attachment_id"] == new_attachment.id
+                assert run_audit(db, auditor, entry.id, POLICY, verified_authorization=authorization,
+                                 reaudit_request_id=requested.id).id == fresh.id
+                assert run_audit(db, auditor, entry.id, POLICY, verified_authorization=authorization).id == snapshot.id
+                with pytest.raises(GovernanceBlocked, match="must be linked"):
+                    open_case(db, auditor, fresh.id)
+                before_link = create_snapshot(db, reviewer, batch.id)
+                assert before_link.dataset["rows"][0]["payable"] is None
+                link = append_event(db, auditor, case.id, "link_reaudit", {"new_snapshot_id": fresh.id})
+                linked_case = db.get(GovernanceCase, link.payload["linked_case_id"])
+                assert run_audit(db, auditor, entry.id, POLICY, verified_authorization=authorization,
+                                 reaudit_request_id=requested.id).id == fresh.id
+                append_event(db, auditor, linked_case.id, "propose", {})
+                with pytest.raises(GovernanceBlocked, match="permission denied|self approval"):
+                    append_event(db, auditor, linked_case.id, "approve", {})
+                append_event(db, reviewer, linked_case.id, "approve", {})
+                final = create_snapshot(db, reviewer, batch.id)
+                assert len(db.scalars(select(AuditSnapshot)).all()) == 2
+                assert baseline.dataset["rows"][0]["payable"] is None
+                assert final.summary["by_currency"]["YER"]["approved_count"] == 1
+                assert final.summary["by_currency"]["YER"]["payable"] == "64.00"
+                assert final.summary["by_currency"]["YER"]["deductions"] == "136.00"
+                return
             if scenario in ("invoice_gross", "invoice_net"):
                 response = _request(db, auditor, "GET", f"/api/v1/audits/{snapshot.id}")
                 assert response.status_code == 200
@@ -403,3 +506,7 @@ def test_synthetic_document_audit_human_review(tmp_path, monkeypatch, scenario):
                 assert append_event(db, reviewer, case.id, "hold", {}).kind == "hold"
     finally:
         engine.dispose()
+        if admin is not None:
+            with admin.begin() as connection:
+                connection.execute(text(f"DROP SCHEMA {schema} CASCADE"))
+            admin.dispose()

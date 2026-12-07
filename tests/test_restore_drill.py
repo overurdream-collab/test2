@@ -53,7 +53,7 @@ def test_t17_postgres_restore_and_encrypted_bundle():
             try:
                 with restored_engine.connect() as conn:
                     assert conn.execute(text("SELECT payload FROM restore_probe WHERE id=1701")).scalar_one() == "synthetic restore proof"
-                    assert conn.execute(text("SELECT version_num FROM alembic_version")).scalar_one() == "0020_master_data"
+                    assert conn.execute(text("SELECT version_num FROM alembic_version")).scalar_one() == "0021_g5_evidence_reaudit"
             finally:
                 restored_engine.dispose()
         finally:

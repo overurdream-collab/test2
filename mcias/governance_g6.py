@@ -60,6 +60,8 @@ def open_case(db, actor, snapshot_id):
         raise GovernanceBlocked("duplicate governance cases require human review")
     if existing:
         return existing[0]
+    if getattr(snap, "reaudit_request_id", None) is not None:
+        raise GovernanceBlocked("re-audit snapshot must be linked to its recorded request")
     case = GovernanceCase(organization_id=actor.organization_id, claim_id=snap.claim_id,
         audit_snapshot_id=snap.id, opened_by=actor.id)
     db.add(case)
@@ -147,6 +149,8 @@ def append_event(db, actor, case_id, kind, payload, *, evidence_document_id=None
         if (fresh is None or fresh.organization_id != case.organization_id
             or fresh.claim_id != case.claim_id):
             raise GovernanceBlocked("re-audit snapshot tenant or claim mismatch")
+        if getattr(fresh, "reaudit_request_id", None) not in (None, latest.id):
+            raise GovernanceBlocked("re-audit snapshot is bound to a different request")
         previous = db.get(AuditSnapshot, case.audit_snapshot_id)
         if (previous is None or previous.organization_id != case.organization_id
             or not getattr(fresh, "created_at", None)

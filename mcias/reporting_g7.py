@@ -99,6 +99,8 @@ def _unresolved_reaudit(claim, snapshots, selected, chosen_case, by_snapshot, by
     establish that a different G5 snapshot supersedes a G6 objection.
     """
     reachable = {chosen_case.id: selected} if chosen_case is not None else {}
+    bound = getattr(selected, "reaudit_request_id", None)
+    verified_bound_link = bound is None
     for previous in sorted(snapshots, key=lambda s: (s.created_at, s.id), reverse=True):
         if previous.id == selected.id:
             continue
@@ -123,8 +125,12 @@ def _unresolved_reaudit(claim, snapshots, selected, chosen_case, by_snapshot, by
                     or not objection.evidence_document_id
                     or request.version != objection.version + 1 or link.version != request.version + 1):
                 return True
+            if getattr(successor, "reaudit_request_id", None) not in (None, request.id):
+                return True
+            if successor.id == selected.id and request.id == bound:
+                verified_bound_link = True
             reachable[case.id] = previous
-    return False
+    return not verified_bound_link
 
 
 def freeze_batch(batch, claims, snapshots, cases, events):
